@@ -13,31 +13,42 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
           {loading ? "Checking…" : "Refresh"}
         </button>
       </div>
-      {rates.rates ? (
-        <dl className="rate-grid">
-          {BOARD_KARATS.map((karat) => (
-            <div key={karat}>
-              <dt>
-                {karat}K{rates.manual[karat] ? " (your rate)" : ""}
-              </dt>
-              <dd>
-                {formatMoney(rateFor(rates.rates!, karat))}
-                <span className="unit"> /g</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p className="muted">
-          {loading ? "Getting today's price…" : "No gold price yet."}
+      <div className="panel-body">
+        {rates.rates ? (
+          <dl className="rate-grid">
+            {BOARD_KARATS.map((karat) => {
+              const rate = rateFor(rates.rates!, karat);
+              return (
+                <div key={karat}>
+                  <dt>
+                    {karat}K{rates.manual[karat] ? " (your rate)" : ""}
+                  </dt>
+                  <dd>
+                    {rate === null ? (
+                      <span className="unit">No rate yet</span>
+                    ) : (
+                      <>
+                        {formatMoney(rate)}
+                        <span className="unit"> /g</span>
+                      </>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        ) : (
+          <p className="muted">
+            {loading ? "Getting today's price…" : "No gold price yet."}
+          </p>
+        )}
+        <p className="small muted" role="status">
+          {spot &&
+            `Spot from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks it as old)" : ""}.`}{" "}
+          {error && <span className="warning-text">{error} </span>}
+          <a href="#/rates">Use your jeweller's rates</a>
         </p>
-      )}
-      <p className="small muted" role="status">
-        {spot &&
-          `Spot from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks it as old)" : ""}.`}{" "}
-        {error && <span className="warning-text">{error} </span>}
-        <a href="#/rates">Use your jeweller's rates</a>
-      </p>
+      </div>
     </section>
   );
 }

@@ -137,3 +137,30 @@ test("a dollar-per-ounce price converts at the dirham peg", () => {
   // USD 2,000/oz x 3.6725 / 31.1034768 g = AED 236.15/g
   assert.equal(spotFromUsdPerOunce(2000), 23615);
 });
+
+test("a karat with no live price and no entered rate stays unvalued", () => {
+  const onlyBoard = { spotFilsPerFineGram: null, manual: { 22: 38000 } };
+  assert.equal(rateFor(onlyBoard, 22), 38000);
+  assert.equal(rateFor(onlyBoard, 18), null);
+  assert.equal(valuePiece(piece({ karat: 18 }), onlyBoard), null);
+  assert.notEqual(valuePiece(piece({ karat: 22 }), onlyBoard), null);
+});
+
+test("the portfolio leaves pieces without a rate out of value, cost and gain", () => {
+  const onlyBoard = { spotFilsPerFineGram: null, manual: { 22: 38000 } };
+  const p = portfolio(
+    [
+      piece({ id: "a", karat: 22, goldWeightMg: 10000, pricePaid: 300000 }),
+      piece({ id: "b", karat: 18, goldWeightMg: 5000, pricePaid: 200000 }),
+    ],
+    onlyBoard,
+  );
+  assert.equal(p.count, 2);
+  assert.equal(p.unpriced, 1);
+  assert.deepEqual(p.missingKarats, [18]);
+  assert.equal(p.value, 380000);
+  assert.equal(p.cost, 300000);
+  assert.equal(p.gain, 80000);
+  assert.equal(p.byKarat.find((k) => k.karat === 18).value, null);
+  assert.equal(p.byKarat.find((k) => k.karat === 18).count, 1);
+});

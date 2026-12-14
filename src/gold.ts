@@ -42,16 +42,19 @@ export function spotFromUsdPerOunce(usdPerOunce: number): number {
 }
 
 export type Rates = {
-  /** Fils per gram of fine gold, from the live spot price. */
-  spotFilsPerFineGram: number;
+  /** Fils per gram of fine gold, from the live spot price, or null when no live price has loaded. */
+  spotFilsPerFineGram: number | null;
   /** Optional fils-per-gram rates by karat, entered by hand (a shop's board rate). Override spot. */
   manual: Partial<Record<Karat, number>>;
 };
 
 /** Fils per gram for a karat: the hand-entered rate when there is one, otherwise spot by purity. */
-export function rateFor(rates: Rates, karat: Karat): number {
+/** Fils per gram for a karat, or null when there is neither a live price nor a rate entered for it. */
+export function rateFor(rates: Rates, karat: Karat): number | null {
   const manual = rates.manual[karat];
   if (manual && manual > 0) return manual;
+  if (rates.spotFilsPerFineGram === null || rates.spotFilsPerFineGram <= 0)
+    return null;
   return karatRate(rates.spotFilsPerFineGram, karat);
 }
 
@@ -100,11 +103,11 @@ export type Piece = {
   updated: string;
 };
 
-/** What a piece is worth today: its gold at today's rate plus any stones estimate. */
-export function pieceValue(piece: Piece, rates: Rates): number {
-  const gold = Math.round(
-    (piece.goldWeightMg / 1000) * rateFor(rates, piece.karat),
-  );
+/** What a piece is worth today: its gold at today's rate plus any stones estimate, or null with no rate for its karat. */
+export function pieceValue(piece: Piece, rates: Rates): number | null {
+  const rate = rateFor(rates, piece.karat);
+  if (rate === null) return null;
+  const gold = Math.round((piece.goldWeightMg / 1000) * rate);
   return gold + (piece.stonesValue ?? 0);
 }
 
@@ -119,8 +122,10 @@ export type PieceValuation = {
   breakEvenSpot: number | null;
 };
 
-export function valuePiece(piece: Piece, rates: Rates): PieceValuation {
+/** The piece's value against its cost, or null when there is no rate for its karat. */
+export function valuePiece(piece: Piece, rates: Rates): PieceValuation | null {
   const value = pieceValue(piece, rates);
+  if (value === null) return null;
   const cost = piece.pricePaid;
   const fine = fineGrams(piece.goldWeightMg, piece.karat);
   const stones = piece.stonesValue ?? 0;
@@ -140,12 +145,18 @@ export function valuePiece(piece: Piece, rates: Rates): PieceValuation {
 export type KaratTotal = {
   karat: Karat;
   weightMg: number;
-  value: number;
+  /** Worth of these pieces, or null when this karat has no rate. */
+  value: number | null;
   count: number;
 };
 
 export type Portfolio = {
+  /** Owned pieces, priced or not. */
   count: number;
+  /** Owned pieces left out of the totals because their karat has no rate. */
+  unpriced: number;
+  /** Karats of those pieces, highest first. */
+  missingKarats: Karat[];
   value: number;
   cost: number;
   gain: number;
@@ -158,7 +169,10 @@ export type Portfolio = {
   breakEvenSpot: number | null;
 };
 
-/** Totals across owned pieces; sold pieces count only toward realized gains, gifted ones toward neither. */
+/**
+ * Totals across owned pieces; sold pieces count only toward realized gains, gifted ones toward neither.
+ * Owned pieces whose karat has no rate are left out of value, cost and gain alike, and counted in unpriced.
+ */
 export function portfolio(pieces: readonly Piece[], rates: Rates): Portfolio {
   const owned = pieces.filter((piece) => piece.status === "owned");
   const byKarat = new Map<Karat, KaratTotal>();
@@ -167,29 +181,38 @@ export function portfolio(pieces: readonly Piece[], rates: Rates): Portfolio {
   let fine = 0;
   let making = 0;
   let stones = 0;
+  let unpriced = 0;
+  const missing = new Set<Karat>();
   for (const piece of owned) {
     const v = valuePiece(piece, rates);
+    const total = byKarat.get(piece.karat) ?? {
+      karat: piece.karat,
+      weightMg: 0,
+      value: v ? 0 : null,
+      count: 0,
+    };
+    total.weightMg += piece.goldWeightMg;
+    total.count += 1;
+    byKarat.set(piece.karat, total);
+    if (!v) {
+      unpriced += 1;
+      missing.add(piece.karat);
+      continue;
+    }
+    total.value = (total.value ?? 0) + v.value;
     value += v.value;
     cost += v.cost;
     fine += v.fineGrams;
     making += piece.makingCharges ?? 0;
     stones += piece.stonesValue ?? 0;
-    const total = byKarat.get(piece.karat) ?? {
-      karat: piece.karat,
-      weightMg: 0,
-      value: 0,
-      count: 0,
-    };
-    total.weightMg += piece.goldWeightMg;
-    total.value += v.value;
-    total.count += 1;
-    byKarat.set(piece.karat, total);
   }
   const sold = pieces.filter((piece) => piece.status === "sold");
   const proceeds = sold.reduce((sum, piece) => sum + (piece.soldPrice ?? 0), 0);
   const soldCost = sold.reduce((sum, piece) => sum + piece.pricePaid, 0);
   return {
     count: owned.length,
+    unpriced,
+    missingKarats: [...missing].sort((a, b) => b - a),
     value,
     cost,
     gain: value - cost,
