@@ -81,11 +81,11 @@ function App() {
   );
   // A real session always wins over the demo.
   const demo = auth.session ? null : demoStore;
+  const rates = useRates(demo !== null);
   const pieces = usePieces(
     demo ?? choice.store,
     demo ? "device" : choice.where,
   );
-  const rates = useRates();
   const [theme, setTheme] = useState(() =>
     themeFrom(
       readSavedTheme(),
@@ -172,7 +172,14 @@ function App() {
       page = <RatesPage rates={rates} />;
       break;
     case "zakat":
-      page = <ZakatPage pieces={pieces} rates={rates} />;
+      page = (
+        <ZakatPage
+          key={demo ? "demo" : "account"}
+          pieces={pieces}
+          rates={rates}
+          demo={demo !== null}
+        />
+      );
       break;
     case "account":
       page = !session ? (
