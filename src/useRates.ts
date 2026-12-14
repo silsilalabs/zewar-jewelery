@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { KARAT_FINENESS, METALS, isStandard, rateKey } from "./metals.ts";
 import type { Metal, Rates } from "./metals.ts";
-import { fetchSpot, isFresh } from "./prices.ts";
+import { fetchSpot, isFresh, mergeSpot } from "./prices.ts";
 import type { Spot } from "./prices.ts";
 import { product } from "./product.ts";
 
@@ -84,7 +84,8 @@ export function useRates(): RatesState {
     setLoading(true);
     setError(null);
     fetchSpot(controller.signal)
-      .then((next) => {
+      .then((fetched) => {
+        const next = mergeSpot(readSpot(), fetched);
         setSpot(next);
         writeJson(SPOT_KEY, next);
       })

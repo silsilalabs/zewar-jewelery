@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isFresh, parseChart, parseSpot } from "../src/prices.ts";
+import { isFresh, mergeSpot, parseChart, parseSpot } from "../src/prices.ts";
 
 const now = new Date("2026-01-05T10:00:00Z");
 
@@ -91,4 +91,23 @@ test("platinum and palladium use the last daily close", () => {
   );
   assert.equal(parseChart({ points: [{ c: 1 }] }, "palladium"), null);
   assert.equal(parseChart(null, "palladium"), null);
+});
+
+test("a metal whose feed failed keeps its last known price", () => {
+  const before = {
+    filsPerFineGram: { gold: 40000, platinum: 12000, palladium: 11000 },
+    asOf: "2026-01-04T10:00:00Z",
+    fetchedAt: "2026-01-04T10:00:00Z",
+    source: "xaus.com",
+    stale: false,
+  };
+  const fetched = parseSpot({ spot_usd_oz: 2000, silver_usd_oz: 30 }, now);
+  const merged = mergeSpot(before, fetched);
+  assert.equal(merged.filsPerFineGram.gold, 23615);
+  assert.equal(merged.filsPerFineGram.silver, 354);
+  assert.equal(merged.filsPerFineGram.platinum, 12000);
+  assert.deepEqual(merged.carried, ["platinum", "palladium"]);
+  assert.equal(mergeSpot(null, fetched), fetched);
+  const full = { ...fetched, filsPerFineGram: { ...before.filsPerFineGram } };
+  assert.equal(mergeSpot(before, full).carried, undefined);
 });

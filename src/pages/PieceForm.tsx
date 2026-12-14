@@ -85,8 +85,10 @@ function pieceFrom(
   if (d.weight && weightMg === null)
     problems.weight = "Enter grams, like 12.5.";
   const bullion = d.type === "coin" || d.type === "bar";
-  const grossWeightMg = d.grossWeight ? parseGrams(d.grossWeight) : null;
-  if (d.grossWeight && grossWeightMg === null)
+  // Coins and bars have no separate total weight; a value kept from before is dropped.
+  const grossWeightMg =
+    !bullion && d.grossWeight ? parseGrams(d.grossWeight) : null;
+  if (!bullion && d.grossWeight && grossWeightMg === null)
     problems.grossWeight = "Enter grams, like 14.2.";
   const moneyField = (key: keyof Draft): number | null => {
     const value = parseMoney(d[key]);

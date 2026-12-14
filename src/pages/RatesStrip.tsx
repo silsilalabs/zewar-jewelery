@@ -61,7 +61,7 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
         )}
         <p className="small muted" role="status">
           {spot &&
-            `Live prices from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks them as old)" : ""}. Platinum and palladium are the last daily close.`}{" "}
+            `Live prices from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks them as old)" : ""}. Platinum and palladium are the last daily close.${spot.carried?.length ? ` ${spot.carried.map((m) => METAL_NAMES[m]).join(" and ")} couldn't be refreshed, so the last known price is shown.` : ""}`}{" "}
           {error && <span className="warning-text">{error} </span>}
           <a href="#/rates">Use your own shop's rates</a>
         </p>

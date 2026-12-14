@@ -32,6 +32,8 @@ export type Spot = {
   /** When this app fetched it (ISO time). */
   fetchedAt: string;
   source: string;
+  /** Metals whose price couldn't be refreshed and is kept from an earlier fetch. */
+  carried?: Metal[];
   /** True when the source itself flagged the gold price as old. */
   stale: boolean;
 };
@@ -132,6 +134,24 @@ export function parseChart(body: unknown, metal: Metal): number | null {
     }
   }
   return null;
+}
+
+/**
+ * Combines a new fetch with the last saved one, so a metal whose feed failed this
+ * time keeps its last known price (and is listed in carried) instead of vanishing.
+ */
+export function mergeSpot(previous: Spot | null, next: Spot): Spot {
+  if (!previous) return next;
+  const carried: Metal[] = [];
+  const prices = { ...next.filsPerFineGram };
+  for (const metal of Object.keys(previous.filsPerFineGram) as Metal[]) {
+    const old = previous.filsPerFineGram[metal];
+    if (prices[metal] === undefined && typeof old === "number") {
+      prices[metal] = old;
+      carried.push(metal);
+    }
+  }
+  return carried.length ? { ...next, filsPerFineGram: prices, carried } : next;
 }
 
 export function isFresh(spot: Spot | null, now: Date): boolean {
