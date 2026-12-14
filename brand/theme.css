@@ -1,0 +1,24 @@
+/*
+ * Zewar's palette. The shared Silsila tokens load first (src/silsila-tokens.css);
+ * these values override them for data-brand="zewar". Edit here to change Zewar's colours.
+ */
+[data-brand="zewar"] {
+  --sl-icon-bg: #12362c;
+  --sl-primary: #1e5546;
+  --sl-on-primary: #fdf8f0;
+  --sl-secondary: #dcede5;
+  --sl-on-secondary: #173a31;
+  --sl-highlight: #c9962b;
+  --zw-gain: #2f6b48;
+  --zw-loss: #9e493e;
+}
+
+[data-brand="zewar"][data-theme="dark"] {
+  --sl-primary: #8fd3bc;
+  --sl-on-primary: #0e2c24;
+  --sl-secondary: #1e3b33;
+  --sl-on-secondary: #daf0e7;
+  --sl-highlight: #e8c15f;
+  --zw-gain: #8fd3a8;
+  --zw-loss: #f2a596;
+}

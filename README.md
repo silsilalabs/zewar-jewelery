@@ -1,46 +1,43 @@
-# Silsila Labs App Template
+# Zewar
 
-A small React, TypeScript, and Vite starter for a new Silsila Labs product. It boots without an account, server, database, or secrets, and connects to Supabase, the standard Silsila Labs backend, when you add two environment variables. It is not a rewrite of Qadr or Sabr.
+Zewar is a Silsila Labs app for keeping a detailed record of your gold and jewellery and seeing what it is worth today against what you paid. It can also feed a summary into Sifr, the Silsila Labs budget app, so your gold shows in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
 
-## Start a product
+This first version runs entirely in the browser. Pieces and photos are kept on the device (IndexedDB); there is no account or server yet. The Supabase plan is in [docs/plan.md](docs/plan.md).
 
-1. Select **Use this template** in GitHub and choose the new repository name and visibility. Template copies are independent repositories, not a way to get future starter changes automatically.
-2. Install Node 24 (see `.nvmrc`), then run:
+## What it does
 
-   ```sh
-   npm ci
-   npm run dev
-   ```
+- **Pieces:** name, type, karat (24K, 22K, 21K, 18K, 14K, 9K), gold weight and total weight, purchase date and shop, total paid, making charges, an estimate for stones, condition, status (owned, sold, given away), tags, notes and up to 12 photos.
+- **Portfolio:** what everything is worth today, what you paid, the gain or loss, grams of fine gold, a breakdown by karat, sold pieces against their cost, and the fine-gold price at which your collection covers what you paid.
+- **Rates:** the live gold price in AED per gram for each karat. You can enter the rate your jeweller quotes for any karat and Zewar uses it in place of spot.
+- **Your records:** download a JSON copy of every piece (without photos) and add pieces back from one.
 
-3. Replace the placeholder name in `src/product.ts`, `index.html`, and `package.json`. Replace the example pages and choose the app's theme and icon. Do not start with a real personal dataset or secrets.
-4. If the product needs accounts or sync, follow `docs/backend.md` to connect a Supabase project. Otherwise leave the variables unset.
-5. Run `npm run check` before pushing. CI runs the same formatting check, tests, typecheck, and production build. Use `npm run preview` to smoke-test the built site.
+## Run it
 
-## What is here
-
-- `/#/`: public landing. Use it to explain the product and link to the app or signed releases.
-- `/#/app`: public starter workspace with a generic empty state. No sync or telemetry.
-- `/#/account`: email magic-link sign-in through Supabase, or a "no backend connected" note when Supabase isn't configured.
-- `src/backend.ts`, `src/supabase.ts`: checked Supabase settings and a lazily loaded client. See `docs/backend.md` for project setup, Vercel environment variables, and row level security.
-- `src/settings.ts`: simple route and theme decisions, tested independently.
-- `src/styles.css`: narrow-screen layout, focus states, system theme fallback, and shared Silsila semantic color hooks.
-- `docs/platforms.md`: choose an Android path and review release safeguards before publishing.
-
-The hash route works on static hosts without server-side rewrites. For a public marketing site that needs independently indexed pages or SSR, adopt a router/framework and configure the host rather than extending the hash router.
-
-## Design and AI handoff
-
-Use [Silsila Labs UI](https://github.com/silsilalabs/ui) as the source of truth for shared tokens, brand assets, and design rules. Product workflows stay in the product repository. This starter uses UI’s neutral theme; choose an approved brand in `src/product.ts` for a new product.
-
-This template boots with a generated, versioned CSS snapshot of the shared UI. That means contributors and CI do not need GitHub credentials just to build the starter. Do not hand-edit `src/silsila-tokens.css`. To upgrade the shared theme deliberately, check out the desired release of the UI repo locally and run:
+Install Node 24 (see `.nvmrc`; Node 22.12+ also works), then:
 
 ```sh
-npm run sync:ui -- ../ui
-npm run check
+npm ci
+npm run dev
 ```
 
-Review and commit the snapshot change in its own PR. The first line records the upstream version and CSS content hash. Template copies do not receive updates automatically.
+Open the address Vite prints and go to **Portfolio**. `npm run check` runs formatting, tests, the typecheck and a production build, the same as CI.
 
-If the UI package later has an authenticated package distribution that all consumers and CI can reach, pin that package version instead, import `@silsilalabs/ui/tokens.css`, and remove the snapshot and its sync script/test. Don’t use both sources at once.
+## How values are worked out
 
-See [AGENTS.md](AGENTS.md) for the lookup order and scope boundaries.
+- The live price comes from [xaus.com](https://xaus.com/api): free, no key, and callable from the browser. It is the mid-market spot price of fine gold in AED per gram, fetched at most every 15 minutes and kept on the device so the app still shows the last known price offline. If the feed returns only US dollars, Zewar converts at the dirham peg (3.6725).
+- A karat's rate is spot times its purity: 24K 0.999, 22K 0.916, 21K 0.875, 18K 0.750, 14K 0.585, 9K 0.375. A rate you enter for a karat replaces this.
+- A piece's value is its gold weight times its karat's rate, plus your stones estimate. Gain is value minus everything paid, so making charges and VAT count against it, as they do when you sell.
+- Money is stored in fils and weights in milligrams, both whole numbers, the same as Sifr.
+
+Spot is not what a shop pays you. Jewellers in Dubai buy back a little under their board rate, and don't refund making charges. Use your jeweller's rates on the Rates page for a selling estimate.
+
+## Project layout
+
+- `brand/brand.config.json` and `brand/theme.css`: Zewar's name and colours. Change these, not the code.
+- `src/gold.ts`: karats, purity, valuation and the portfolio totals. Pure, tested in `test/gold.test.mjs`.
+- `src/prices.ts`: reads the live price. Tested in `test/prices.test.mjs`.
+- `src/pieces.ts`, `src/store.ts`: piece checks and the on-device store.
+- `src/pages/`: the screens.
+- `src/silsila-tokens.css`: generated snapshot of the shared Silsila UI tokens. Don't edit by hand; see `npm run sync:ui`.
+
+See [AGENTS.md](AGENTS.md) for contribution rules.

@@ -5,8 +5,9 @@ import {
   authCallbackError,
   authRedirectFrom,
   withoutAuthParams,
-} from "./backend";
-import { getSupabase } from "./supabase";
+} from "./backend.ts";
+import { getSupabase } from "./supabase.ts";
+import type { ReactNode } from "react";
 
 type Status =
   | { kind: "idle" }
@@ -67,7 +68,11 @@ export function useSession(): AuthState {
   return state;
 }
 
-export function Account({ session, callbackError }: AuthState) {
+export function Account({
+  session,
+  callbackError,
+  children,
+}: AuthState & { children?: ReactNode }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const pending = getSupabase();
 
@@ -101,12 +106,13 @@ export function Account({ session, callbackError }: AuthState) {
   if (!pending) {
     body = (
       <section className="panel" aria-labelledby="account-status">
-        <h2 id="account-status">No backend connected</h2>
-        <p>
-          Accounts need a Supabase project. Copy <code>.env.example</code> to{" "}
-          <code>.env.local</code>, add the project URL and publishable key, and
-          restart the dev server. See <code>docs/backend.md</code>.
-        </p>
+        <div className="panel-body">
+          <h2 id="account-status">No account needed yet</h2>
+          <p>
+            Zewar is running without a server, so there's nothing to sign in to.
+            Your records stay on this device.
+          </p>
+        </div>
       </section>
     );
   } else if (session === undefined) {
@@ -114,47 +120,51 @@ export function Account({ session, callbackError }: AuthState) {
   } else if (session) {
     body = (
       <section className="panel" aria-labelledby="account-status">
-        <h2 id="account-status">Signed in</h2>
-        <p>
-          You are signed in as <strong>{session.user.email}</strong>.
-        </p>
-        <button type="button" onClick={signOut}>
-          Sign out
-        </button>
+        <div className="panel-body">
+          <h2 id="account-status">Signed in</h2>
+          <p>
+            You are signed in as <strong>{session.user.email}</strong>.
+          </p>
+          <button type="button" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
       </section>
     );
   } else {
     body = (
       <section className="panel" aria-labelledby="account-status">
-        <h2 id="account-status">Sign in</h2>
-        <p>We'll email you a link. No password needed.</p>
-        <form className="stack" onSubmit={signIn}>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-          />
-          <button
-            type="submit"
-            className="primary"
-            disabled={status.kind === "sending"}
-          >
-            {status.kind === "sending" ? "Sending…" : "Email me a link"}
-          </button>
-        </form>
-        <p role="status">
-          {status.kind === "sent" &&
-            `Check ${status.email} for a sign-in link.`}
-        </p>
-        {status.kind === "error" ? (
-          <p role="alert">{status.message}</p>
-        ) : (
-          status.kind === "idle" &&
-          callbackError && <p role="alert">{callbackError}</p>
-        )}
+        <div className="panel-body">
+          <h2 id="account-status">Sign in</h2>
+          <p>We'll email you a link. No password needed.</p>
+          <form className="stack" onSubmit={signIn}>
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+            />
+            <button
+              type="submit"
+              className="primary"
+              disabled={status.kind === "sending"}
+            >
+              {status.kind === "sending" ? "Sending…" : "Email me a link"}
+            </button>
+          </form>
+          <p role="status">
+            {status.kind === "sent" &&
+              `Check ${status.email} for a sign-in link.`}
+          </p>
+          {status.kind === "error" ? (
+            <p role="alert">{status.message}</p>
+          ) : (
+            status.kind === "idle" &&
+            callbackError && <p role="alert">{callbackError}</p>
+          )}
+        </div>
       </section>
     );
   }
@@ -166,6 +176,7 @@ export function Account({ session, callbackError }: AuthState) {
         Your account
       </h1>
       {body}
+      {children}
     </main>
   );
 }

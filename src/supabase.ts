@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabaseConfigFrom } from "./backend";
+import { supabaseConfigFrom } from "./backend.ts";
 
 // Null when the Supabase variables are unset: the starter still runs as a static site.
 export const supabaseConfig = supabaseConfigFrom(import.meta.env);

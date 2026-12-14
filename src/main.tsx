@@ -1,11 +1,19 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Account, useSession } from "./Account";
-import type { AuthState } from "./Account";
-import { product } from "./product";
-import { oppositeTheme, routeFrom, themeFrom } from "./settings";
-import type { Route } from "./settings";
+import { Account, useSession } from "./Account.tsx";
+import { product } from "./product.ts";
+import { hrefFor, oppositeTheme, routeFrom, themeFrom } from "./settings.ts";
+import type { Route } from "./settings.ts";
+import { usePieces } from "./usePieces.ts";
+import { useRates } from "./useRates.ts";
+import { DataPanel } from "./pages/DataPanel.tsx";
+import { PieceDetail } from "./pages/PieceDetail.tsx";
+import { PieceForm } from "./pages/PieceForm.tsx";
+import { PiecesPage } from "./pages/Pieces.tsx";
+import { PortfolioPage } from "./pages/Portfolio.tsx";
+import { RatesPage } from "./pages/RatesPage.tsx";
 import "./silsila-tokens.css";
+import "../brand/theme.css";
 import "./styles.css";
 
 function readSavedTheme(): string | null {
@@ -16,10 +24,34 @@ function readSavedTheme(): string | null {
   }
 }
 
+const titles: Record<Route["name"], string> = {
+  landing: "",
+  portfolio: "Portfolio",
+  pieces: "Pieces",
+  new: "Add a piece",
+  piece: "Piece",
+  edit: "Edit piece",
+  rates: "Rates",
+  account: "Account",
+};
+
+const nav: { route: Route; label: string; matches: Route["name"][] }[] = [
+  { route: { name: "portfolio" }, label: "Portfolio", matches: ["portfolio"] },
+  {
+    route: { name: "pieces" },
+    label: "Pieces",
+    matches: ["pieces", "piece", "new", "edit"],
+  },
+  { route: { name: "rates" }, label: "Rates", matches: ["rates"] },
+  { route: { name: "account" }, label: "Account", matches: ["account"] },
+];
+
 function App() {
   const [route, setRoute] = useState(() => routeFrom(location.hash));
-  const previousRoute = useRef(route);
+  const previousRoute = useRef(hrefFor(route));
   const auth = useSession();
+  const pieces = usePieces();
+  const rates = useRates();
   const [theme, setTheme] = useState(() =>
     themeFrom(
       readSavedTheme(),
@@ -34,13 +66,13 @@ function App() {
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
   useEffect(() => {
-    const titles = { landing: "", workspace: "Workspace", account: "Account" };
-    document.title = titles[route]
-      ? `${titles[route]} | ${product.name}`
-      : product.name;
-    if (previousRoute.current !== route) {
+    const title = titles[route.name];
+    document.title = title ? `${title} | ${product.name}` : product.fullName;
+    const href = hrefFor(route);
+    if (previousRoute.current !== href) {
+      window.scrollTo(0, 0);
       document.getElementById("page-title")?.focus();
-      previousRoute.current = route;
+      previousRoute.current = href;
     }
   }, [route]);
   useEffect(() => {
@@ -53,66 +85,97 @@ function App() {
     }
   }, [theme]);
   const nextTheme = oppositeTheme(theme);
+
+  let page;
+  switch (route.name) {
+    case "portfolio":
+      page = <PortfolioPage pieces={pieces} rates={rates} />;
+      break;
+    case "pieces":
+      page = <PiecesPage pieces={pieces} rates={rates} />;
+      break;
+    case "new":
+      page = <PieceForm key="new" id={null} pieces={pieces} />;
+      break;
+    case "edit":
+      page = <PieceForm key={route.id} id={route.id} pieces={pieces} />;
+      break;
+    case "piece":
+      page = <PieceDetail id={route.id} pieces={pieces} rates={rates} />;
+      break;
+    case "rates":
+      page = <RatesPage rates={rates} />;
+      break;
+    case "account":
+      page = (
+        <Account {...auth}>
+          <DataPanel pieces={pieces} />
+        </Account>
+      );
+      break;
+    default:
+      page = <Landing />;
+  }
+
   return (
     <>
+      <a
+        className="skip-link"
+        href="#page-title"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("page-title")?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <header className="page-header wrap">
+        <a className="brand-mark" href="#/">
+          <span className="brand-dot" aria-hidden="true" />
+          {product.name}
+        </a>
         <nav aria-label="Main navigation">
-          <a href="#/" aria-current={route === "landing" ? "page" : undefined}>
-            {product.name}
-          </a>
-          <a
-            href="#/app"
-            aria-current={route === "workspace" ? "page" : undefined}
-          >
-            Workspace
-          </a>
-          <a
-            href="#/account"
-            aria-current={route === "account" ? "page" : undefined}
-          >
-            {auth.session ? "Account" : "Sign in"}
-          </a>
+          {nav.map((item) => (
+            <a
+              key={item.label}
+              href={hrefFor(item.route)}
+              aria-current={
+                item.matches.includes(route.name) ? "page" : undefined
+              }
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
-        <button type="button" onClick={() => setTheme(nextTheme)}>
+        <button
+          type="button"
+          className="theme-button"
+          onClick={() => setTheme(nextTheme)}
+        >
           Use {nextTheme} theme
         </button>
       </header>
-      <Main route={route} auth={auth} />
+      {page}
     </>
   );
 }
 
-function Main({ route, auth }: { route: Route; auth: AuthState }) {
-  if (route === "account") return <Account {...auth} />;
-  if (route === "workspace") {
-    return (
-      <main className="wrap content">
-        <p className="eyebrow">Starter workspace</p>
-        <h1 id="page-title" tabIndex={-1}>
-          Workspace
-        </h1>
-        <section className="panel" aria-labelledby="empty-title">
-          <h2 id="empty-title">Nothing here yet</h2>
-          <p>
-            Start with one feature and replace this empty state. This route is
-            public; it is not a signed-in area.
-          </p>
-        </section>
-      </main>
-    );
-  }
+function Landing() {
   return (
-    <main className="wrap content">
+    <main className="wrap content landing">
       <p className="eyebrow">Silsila Labs</p>
       <h1 id="page-title" tabIndex={-1}>
-        A place to start.
+        {product.tagline}
       </h1>
       <p>
-        A small landing page and workspace. Add the things your new app needs,
-        not everything the last one did.
+        {product.name} keeps a record of every piece of gold and jewellery you
+        own: its karat and weight, when and where you bought it, what you paid,
+        its condition and photos. It values the whole collection at today's gold
+        rate and shows how it stands against what you spent.
       </p>
+      <p>No account needed. Your records stay on your device.</p>
       <a href="#/app" className="primary">
-        Open workspace
+        Open your portfolio
       </a>
     </main>
   );

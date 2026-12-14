@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-import { supabaseConfigFrom } from "./src/backend";
+import { supabaseConfigFrom } from "./src/backend.ts";
 
 export default defineConfig(({ mode }) => {
   // Fail the build, before any asset is written, if the Supabase values are

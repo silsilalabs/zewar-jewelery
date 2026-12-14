@@ -1,0 +1,10 @@
+{
+  "name": "Zewar",
+  "nameAr": "زیور",
+  "fullName": "Zewar Jewellery Portfolio",
+  "tagline": "Your gold, weighed against what you paid.",
+  "description": "Track your gold and jewellery piece by piece, and see what it is worth today against what you spent.",
+  "brand": "zewar",
+  "currency": "AED",
+  "storagePrefix": "zewar"
+}

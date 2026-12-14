@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { oppositeTheme, routeFrom, themeFrom } from "../src/settings.ts";
+import {
+  hrefFor,
+  oppositeTheme,
+  routeFrom,
+  themeFrom,
+} from "../src/settings.ts";
 
 test("the stored theme overrides the system, but invalid values don't", () => {
   assert.equal(themeFrom("light", true), "light");
@@ -11,10 +16,29 @@ test("the stored theme overrides the system, but invalid values don't", () => {
   assert.equal(oppositeTheme("light"), "dark");
 });
 
-test("the workspace is explicit; unknown and empty hashes open the landing", () => {
-  assert.equal(routeFrom("#/app"), "workspace");
-  assert.equal(routeFrom("#/account"), "account");
-  for (const value of ["", "#/", "#/missing"]) {
-    assert.equal(routeFrom(value), "landing");
+test("every route round-trips through its address", () => {
+  for (const route of [
+    { name: "landing" },
+    { name: "portfolio" },
+    { name: "pieces" },
+    { name: "new" },
+    { name: "piece", id: "abc-123" },
+    { name: "edit", id: "abc-123" },
+    { name: "rates" },
+    { name: "account" },
+  ]) {
+    assert.deepEqual(routeFrom(hrefFor(route)), route);
+  }
+});
+
+test("unknown, empty and malformed addresses open the landing", () => {
+  for (const value of [
+    "",
+    "#/",
+    "#/missing",
+    "#/pieces/a b",
+    "#/pieces/x/delete",
+  ]) {
+    assert.deepEqual(routeFrom(value), { name: "landing" });
   }
 });
