@@ -52,7 +52,7 @@ If xaus.com goes away, `src/prices.ts` is the one place to change. A second sour
 
 ## Backend: its own Supabase project or Sifr's?
 
-**Recommendation: a separate free Supabase project for Zewar.**
+**Decision (Dec 14, 2026): a separate free Supabase project for Zewar, named `zewar`, in ap-south-1 like Sifr.**
 
 |                | Own project                                                      | Share Sifr's project                                                                               |
 | -------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
