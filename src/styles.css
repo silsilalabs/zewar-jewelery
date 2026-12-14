@@ -537,3 +537,32 @@ thead th {
   font-weight: 700;
   border-block-start: 1px solid var(--sl-line);
 }
+.choice-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice-group legend {
+  padding: 0;
+  margin-block-end: 0.25rem;
+  font-weight: 600;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: var(--sl-touch-target-web);
+  cursor: pointer;
+}
+.choice input {
+  inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--sl-primary);
+}
+.plain-list {
+  margin: 0 0 1rem;
+  padding-inline-start: 1.25rem;
+}

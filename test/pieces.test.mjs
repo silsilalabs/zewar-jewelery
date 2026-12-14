@@ -70,6 +70,7 @@ test("a gold-only record from the first version reads as gold at its fineness", 
   assert.equal(piece.fineness, 750);
   assert.equal(piece.weightMg, 2500);
   assert.equal(piece.mint, "");
+  assert.equal(piece.heldAsSavings, false);
   assert.equal(piece.serial, "");
 });
 

@@ -10,6 +10,7 @@ This first version runs entirely in the browser. Pieces and photos are kept on t
 - **Coins and bars:** a coin or bar is a piece too, with its mint or brand and serial number. The premium over metal value takes the place of making charges.
 - **Portfolio:** what everything is worth today, what you paid, the gain or loss, a breakdown by metal and purity, sold pieces against their cost, and, when you hold one metal, the fine-metal price at which your collection covers what you paid.
 - **Rates:** the live price in AED per gram for each metal and purity. You can enter the rate your jeweller quotes for any of them and Zewar uses it in place of the live price.
+- **Zakat:** an estimate of zakat on your gold and silver at today's prices, against the gold (85 g) or silver (595 g) nisab, with worn jewellery counted or left out as you choose. It's arithmetic, not a ruling.
 - **Your records:** download a JSON copy of every piece (without photos) and add pieces back from one.
 
 ## Run it
@@ -36,6 +37,7 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 
 - `brand/brand.config.json` and `brand/theme.css`: Zewar's name and colours. Change these, not the code.
 - `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
+- `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
 - `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
 - `src/pieces.ts`, `src/store.ts`: piece checks and the on-device store.
 - `src/pages/`: the screens.

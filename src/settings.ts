@@ -7,6 +7,7 @@ export type Route =
   | { name: "piece"; id: string }
   | { name: "edit"; id: string }
   | { name: "rates" }
+  | { name: "zakat" }
   | { name: "account" };
 
 export function themeFrom(value: unknown, prefersDark: boolean): Theme {
@@ -22,6 +23,7 @@ export function routeFrom(hash: string): Route {
   if (path === "/pieces") return { name: "pieces" };
   if (path === "/pieces/new") return { name: "new" };
   if (path === "/rates") return { name: "rates" };
+  if (path === "/zakat") return { name: "zakat" };
   if (path === "/account") return { name: "account" };
   const piece = /^\/pieces\/([^/]+)(\/edit)?$/.exec(path);
   if (piece && idPattern.test(piece[1])) {
@@ -48,6 +50,8 @@ export function hrefFor(route: Route): string {
       return `#/pieces/${route.id}/edit`;
     case "rates":
       return "#/rates";
+    case "zakat":
+      return "#/zakat";
     case "account":
       return "#/account";
   }
