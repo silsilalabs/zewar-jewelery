@@ -88,7 +88,11 @@ export function zakatEstimate(
   for (const piece of pieces) {
     if (piece.status !== "owned" || !ZAKAT_METALS.includes(piece.metal))
       continue;
-    if (!settings.includeJewellery && !isBullion(piece)) {
+    if (
+      !settings.includeJewellery &&
+      !isBullion(piece) &&
+      !piece.heldAsSavings
+    ) {
       excludedJewellery += 1;
       continue;
     }

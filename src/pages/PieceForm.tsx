@@ -35,6 +35,7 @@ type Draft = {
   stonesValue: string;
   mint: string;
   serial: string;
+  heldAsSavings: boolean;
   condition: Condition;
   status: Status;
   soldDate: string;
@@ -62,6 +63,7 @@ function draftFrom(piece: Piece): Draft {
     stonesValue: money(piece.stonesValue),
     mint: piece.mint,
     serial: piece.serial,
+    heldAsSavings: piece.heldAsSavings,
     condition: piece.condition,
     status: piece.status,
     soldDate: piece.soldDate ?? "",
@@ -70,6 +72,11 @@ function draftFrom(piece: Piece): Draft {
     tags: piece.tags.join(", "),
   };
 }
+
+/** Draft fields typed into a box, as opposed to ticked. */
+type TextKey = {
+  [K in keyof Draft]: Draft[K] extends string ? K : never;
+}[keyof Draft];
 
 type Problems = Partial<Record<keyof Draft, string>>;
 
@@ -90,7 +97,7 @@ function pieceFrom(
     !bullion && d.grossWeight ? parseGrams(d.grossWeight) : null;
   if (!bullion && d.grossWeight && grossWeightMg === null)
     problems.grossWeight = "Enter grams, like 14.2.";
-  const moneyField = (key: keyof Draft): number | null => {
+  const moneyField = (key: TextKey): number | null => {
     const value = parseMoney(d[key]);
     if (d[key].trim() && value === null)
       problems[key] = "Enter an amount in AED, like 1250.50.";
@@ -113,6 +120,7 @@ function pieceFrom(
     stonesValue: bullion ? null : moneyField("stonesValue"),
     mint: bullion ? d.mint.trim().slice(0, 120) : "",
     serial: bullion ? d.serial.trim().slice(0, 60) : "",
+    heldAsSavings: !bullion && d.heldAsSavings,
     condition: d.condition,
     status: d.status,
     soldDate: d.status === "sold" ? d.soldDate || null : null,
@@ -255,7 +263,7 @@ export function PieceForm({
     </div>
   );
   const text = (
-    key: keyof Draft,
+    key: TextKey,
     props: React.InputHTMLAttributes<HTMLInputElement> = {},
   ) => (
     <input
@@ -268,7 +276,7 @@ export function PieceForm({
     />
   );
   const select = <T extends string>(
-    key: keyof Draft,
+    key: TextKey,
     options: Record<T, string>,
   ) => (
     <select
@@ -383,6 +391,23 @@ export function PieceForm({
                 text("serial", { maxLength: 60, autoComplete: "off" }),
                 "Optional, from the bar or its certificate.",
               )}
+            {!bullion && (
+              <div className="field">
+                <label className="choice">
+                  <input
+                    id="f-heldAsSavings"
+                    type="checkbox"
+                    checked={draft.heldAsSavings}
+                    onChange={(e) => set("heldAsSavings", e.target.checked)}
+                  />
+                  Kept as savings, not worn
+                </label>
+                <span className="hint">
+                  The zakat estimate counts it even when worn jewellery is left
+                  out.
+                </span>
+              </div>
+            )}
             {field("condition", "Condition", select("condition", CONDITIONS))}
           </div>
         </section>

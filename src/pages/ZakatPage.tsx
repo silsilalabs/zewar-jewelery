@@ -97,7 +97,7 @@ export function ZakatPage({
               Count it
             </label>
             <span className="hint">
-              Coins, bars and jewellery kept as savings always count.
+              Coins, bars and pieces marked as kept for savings always count.
             </span>
           </fieldset>
         </div>

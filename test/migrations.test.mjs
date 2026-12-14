@@ -266,3 +266,22 @@ test("a silver coin with its mint and serial is stored", async () => {
     mint: "Example Mint",
   });
 });
+
+test("jewellery can be marked as savings, but a coin cannot", async () => {
+  const db = await database();
+  const { rows } = await as(
+    db,
+    ALICE,
+    `insert into public.zewar_pieces (name, type, fineness, weight_mg, held_as_savings)
+      values ('Bangle', 'bangle', 916, 20000, true) returning held_as_savings`,
+  );
+  assert.equal(rows[0].held_as_savings, true);
+  await assert.rejects(
+    as(
+      db,
+      ALICE,
+      `insert into public.zewar_pieces (name, type, fineness, weight_mg, held_as_savings)
+        values ('Coin', 'coin', 999, 8000, true)`,
+    ),
+  );
+});

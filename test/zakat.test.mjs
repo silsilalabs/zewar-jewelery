@@ -25,6 +25,7 @@ function piece(overrides) {
     stonesValue: null,
     mint: "",
     serial: "",
+    heldAsSavings: false,
     condition: "good",
     status: "owned",
     soldDate: null,
@@ -104,6 +105,16 @@ test("worn jewellery can be left out, keeping coins and bars", () => {
   assert.equal(z.excludedJewellery, 1);
   assert.equal(z.lines[0].count, 1);
   assert.equal(z.total, 399600);
+});
+
+test("jewellery kept as savings still counts when worn jewellery is left out", () => {
+  const z = zakatEstimate(
+    [piece({ id: "a" }), piece({ id: "b", heldAsSavings: true })],
+    rates,
+    { nisab: "gold", includeJewellery: false },
+  );
+  assert.equal(z.excludedJewellery, 1);
+  assert.equal(z.lines[0].count, 1);
 });
 
 test("pieces without a rate are left out and counted, and a missing nisab price gives no answer", () => {

@@ -169,6 +169,8 @@ export type Piece = {
   mint: string;
   /** Coins and bars: the serial number stamped on it or on its card. */
   serial: string;
+  /** Jewellery kept as savings rather than worn. Zakat counts it even when worn jewellery is left out. */
+  heldAsSavings: boolean;
   condition: Condition;
   status: Status;
   soldDate: string | null;

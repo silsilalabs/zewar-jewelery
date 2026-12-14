@@ -156,6 +156,12 @@ export function PieceDetail({
                 <dd>{piece.serial}</dd>
               </>
             )}
+            {piece.heldAsSavings && (
+              <>
+                <dt>Kept as</dt>
+                <dd>Savings, not worn</dd>
+              </>
+            )}
             {piece.grossWeightMg !== null && (
               <>
                 <dt>Total weight</dt>

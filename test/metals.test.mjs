@@ -36,6 +36,7 @@ function piece(overrides) {
     stonesValue: null,
     mint: "",
     serial: "",
+    heldAsSavings: false,
     condition: "good",
     status: "owned",
     soldDate: null,
