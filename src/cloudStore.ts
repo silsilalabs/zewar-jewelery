@@ -5,6 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Piece } from "./metals.ts";
 import type { PieceStore } from "./store.ts";
 import {
+  isUuid,
+  legacyUuid,
   photoPath,
   pieceToRow,
   rowToPiece,
@@ -126,6 +128,10 @@ export function createCloudStore(
         .from(BUCKET)
         .remove(photos.map((p) => p.storage_path))
         .catch(() => {});
+    },
+
+    async adoptId(id) {
+      return isUuid(id) ? id : legacyUuid(userId, id);
     },
 
     async putPhoto(blob) {

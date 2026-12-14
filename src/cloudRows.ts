@@ -42,6 +42,23 @@ export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 
+/**
+ * A stable UUID for a piece id the database can't hold, such as an older on-device id.
+ * Mixed with the owner's id so two people's pieces never land on the same row.
+ */
+export async function legacyUuid(userId: string, id: string): Promise<string> {
+  const bytes = new Uint8Array(
+    await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(`zewar-piece:${userId}:${id}`),
+    ),
+  ).slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x80; // version 8: a custom, name-based UUID
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 9562 variant
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /** The columns to write for a piece. The owner is set by the database from the signed-in user. */
 export function pieceToRow(piece: Piece): PieceRow {
   return {

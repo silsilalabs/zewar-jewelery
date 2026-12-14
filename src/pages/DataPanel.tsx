@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { backupJson, readBackup } from "../backup.ts";
-import { isUuid } from "../cloudRows.ts";
 import type { PiecesState } from "../usePieces.ts";
 
 export function DataPanel({ pieces }: { pieces: PiecesState }) {
@@ -26,16 +25,18 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
     try {
       const incoming = readBackup(await file.text());
       const known = new Set((pieces.pieces ?? []).map((p) => p.id));
-      const fresh = incoming.filter((p) => !known.has(p.id));
-      for (const piece of fresh) {
-        // The account keys pieces by UUID; older copies may use other ids.
-        const id =
-          pieces.where === "account" && !isUuid(piece.id)
-            ? crypto.randomUUID()
-            : piece.id;
-        // Photos aren't in a copy, so a copied piece starts without them.
-        await pieces.save({ ...piece, id, photoIds: [] });
-      }
+      // The account keys pieces by UUID, so an older id maps to the same UUID every
+      // time and a second import of the same copy is still recognised.
+      const adopt = pieces.store.adoptId?.bind(pieces.store);
+      const adopted = await Promise.all(
+        incoming.map(async (p) => ({
+          ...p,
+          id: adopt ? await adopt(p.id) : p.id,
+        })),
+      );
+      const fresh = adopted.filter((p) => !known.has(p.id));
+      // Photos aren't in a copy, so a copied piece starts without them.
+      for (const piece of fresh) await pieces.save({ ...piece, photoIds: [] });
       setMessage({
         tone: "status",
         text: `Added ${fresh.length} ${fresh.length === 1 ? "piece" : "pieces"}${

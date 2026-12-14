@@ -11,6 +11,11 @@ export interface PieceStore {
   putPhoto(blob: Blob): Promise<string>;
   getPhoto(id: string): Promise<Blob | null>;
   removePhoto(id: string): Promise<void>;
+  /**
+   * The id a piece from elsewhere (an older copy or this device) takes in this store.
+   * The same piece always gets the same id, so bringing it in twice is noticed.
+   */
+  adoptId?(id: string): Promise<string>;
 }
 
 const DB_NAME = "zewar";

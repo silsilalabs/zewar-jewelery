@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { blankPiece } from "../src/pieces.ts";
-import { isUuid, photoPath, pieceToRow, rowToPiece } from "../src/cloudRows.ts";
+import {
+  isUuid,
+  legacyUuid,
+  photoPath,
+  pieceToRow,
+  rowToPiece,
+} from "../src/cloudRows.ts";
 import { moveToAccount } from "../src/moveToAccount.ts";
 
 const now = new Date("2026-01-05T10:00:00Z");
@@ -75,7 +81,15 @@ test("ids and photo paths have the shape the database expects", () => {
   assert.equal(photoPath("u1", "p1", "f1"), "u1/p1/f1.jpg");
 });
 
-function memoryStore(initial = [], { failOn } = {}) {
+test("an older id always maps to the same UUID for the same person", async () => {
+  const a = await legacyUuid("user-1", "lx9k2-local");
+  assert.ok(isUuid(a));
+  assert.equal(await legacyUuid("user-1", "lx9k2-local"), a);
+  assert.notEqual(await legacyUuid("user-2", "lx9k2-local"), a);
+  assert.notEqual(await legacyUuid("user-1", "other"), a);
+});
+
+function memoryStore(initial = [], { failOn, account = false } = {}) {
   const pieces = new Map(initial.map((p) => [p.id, p]));
   const photos = new Map();
   let n = 0;
@@ -107,6 +121,9 @@ function memoryStore(initial = [], { failOn } = {}) {
     async removePhoto(id) {
       photos.delete(id);
     },
+    ...(account
+      ? { adoptId: async (id) => (isUuid(id) ? id : legacyUuid("user-1", id)) }
+      : {}),
   };
 }
 
@@ -116,7 +133,7 @@ test("moving copies pieces and photos, then clears them from the device", async 
     piece({ id: "local-1", name: "Chain" }),
   ]);
   device.photos.set("d1", "photo bytes");
-  const account = memoryStore();
+  const account = memoryStore([], { account: true });
   const seen = [];
   const result = await moveToAccount(device, account, (done, total) =>
     seen.push(done + "/" + total),
@@ -130,6 +147,8 @@ test("moving copies pieces and photos, then clears them from the device", async 
   const ring = moved.find((p) => p.name === "Ring");
   assert.equal(ring.id, ID);
   assert.equal(await account.getPhoto(ring.photoIds[0]), "photo bytes");
+  const chain = moved.find((p) => p.name === "Chain");
+  assert.equal(chain.id, await legacyUuid("user-1", "local-1"));
 });
 
 test("a piece that fails to move stays on the device", async () => {

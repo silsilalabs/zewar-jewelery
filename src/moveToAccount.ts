@@ -2,7 +2,6 @@
 // Each piece is removed from the device only after it's safely in the account.
 import type { Piece } from "./metals.ts";
 import type { PieceStore } from "./store.ts";
-import { isUuid } from "./cloudRows.ts";
 
 export type MoveResult = { moved: number; failed: number };
 
@@ -21,12 +20,9 @@ export async function moveToAccount(
         const blob = await device.getPhoto(id);
         if (blob) photoIds.push(await account.putPhoto(blob));
       }
-      // Records imported from older copies may have ids the database can't hold.
-      const copy: Piece = {
-        ...piece,
-        id: isUuid(piece.id) ? piece.id : crypto.randomUUID(),
-        photoIds,
-      };
+      // Older on-device ids become ids the account can hold, the same one each time.
+      const id = account.adoptId ? await account.adoptId(piece.id) : piece.id;
+      const copy: Piece = { ...piece, id, photoIds };
       await account.save(copy);
       await device.remove(piece.id);
       moved += 1;
