@@ -1,3 +1,4 @@
+import { product } from "../product.ts";
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "../supabase.ts";
@@ -121,8 +122,8 @@ export function ConnectedApps({
             {code ? (
               <>
                 <p>
-                  In Sifr, open Settings, choose Connect Zewar and enter this
-                  code within 10 minutes:
+                  In Sifr, open Settings, choose Connect {product.name} and
+                  enter this code within 10 minutes:
                 </p>
                 <p className="link-code" aria-live="polite">
                   <strong>{code.text}</strong>

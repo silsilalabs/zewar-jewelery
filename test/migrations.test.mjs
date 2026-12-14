@@ -545,3 +545,45 @@ test("people end only their own links from Zewar", async () => {
     0,
   );
 });
+
+test("a holding without an id adds nothing at all", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE));
+  const call = "select public.zewar_link_import($1, $2::jsonb) as ids";
+  const good = {
+    id: "h1",
+    name: "Ring",
+    metal: "gold",
+    fineness: 750,
+    weightMg: 4000,
+  };
+  for (const bad of [
+    { ...good, id: undefined },
+    { ...good, id: null },
+    { ...good, id: " " },
+    { ...good, id: 7 },
+  ]) {
+    await assert.rejects(
+      asServer(db, call, [TOKEN_HASH, JSON.stringify([good, bad])]),
+      /needs an id/,
+    );
+  }
+  const pieces = await as(
+    db,
+    ALICE,
+    "select count(*)::int as n from public.zewar_pieces",
+  );
+  assert.equal(pieces.rows[0].n, 0);
+});
+
+test("only one link to Sifr can be live at a time", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE));
+  await assert.rejects(
+    db.query(
+      "insert into public.zewar_links (user_id, token_hash) values ($1, $2)",
+      [ALICE, OTHER_HASH],
+    ),
+    /duplicate key|unique/,
+  );
+});

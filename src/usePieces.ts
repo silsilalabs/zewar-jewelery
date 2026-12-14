@@ -80,6 +80,21 @@ export function usePieces(
 
   useEffect(load, [load]);
 
+  // Pieces in an account can change elsewhere (another device, or a move from Sifr), so
+  // look again whenever the page comes back into view.
+  useEffect(() => {
+    if (where !== "account" || !store) return;
+    const again = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", again);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.removeEventListener("focus", again);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, [where, store, load]);
+
   const active = store ?? notReady;
   const save = useCallback(
     async (piece: Piece) => {
