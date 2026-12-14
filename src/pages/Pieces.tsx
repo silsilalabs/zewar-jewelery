@@ -1,0 +1,139 @@
+import { useMemo, useState } from "react";
+import { formatGrams, valuePiece } from "../gold.ts";
+import type { Piece, Status } from "../gold.ts";
+import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
+import type { PieceSort } from "../pieces.ts";
+import type { PiecesState } from "../usePieces.ts";
+import type { RatesState } from "../useRates.ts";
+import { Gain, Money, Photo } from "../ui.tsx";
+
+const SORTS: Record<PieceSort, string> = {
+  newest: "Newest first",
+  value: "Worth most",
+  gain: "Biggest gain",
+  weight: "Heaviest",
+  name: "Name",
+};
+
+export function PiecesPage({
+  pieces,
+  rates,
+}: {
+  pieces: PiecesState;
+  rates: RatesState;
+}) {
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<Status>("owned");
+  const [sort, setSort] = useState<PieceSort>("newest");
+  const shown = useMemo(() => {
+    const list = (pieces.pieces ?? []).filter(
+      (p) => p.status === status && matchesQuery(p, query),
+    );
+    const r = rates.rates;
+    const key = (p: Piece): number | string => {
+      if (sort === "name") return p.name.toLowerCase();
+      if (sort === "weight") return -p.goldWeightMg;
+      if (sort === "newest")
+        return -(Date.parse(p.purchaseDate ?? p.created) || 0);
+      if (!r) return 0;
+      const v = valuePiece(p, r);
+      return sort === "value" ? -v.value : -v.gain;
+    };
+    return list.sort((a, b) => {
+      const ka = key(a);
+      const kb = key(b);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
+  }, [pieces.pieces, rates.rates, query, status, sort]);
+
+  return (
+    <main className="wrap content">
+      <p className="eyebrow">Pieces</p>
+      <div className="title-row">
+        <h1 id="page-title" tabIndex={-1}>
+          Your pieces
+        </h1>
+        <a className="primary" href="#/pieces/new">
+          Add a piece
+        </a>
+      </div>
+      <div className="toolbar">
+        <label className="field">
+          <span>Search</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Name, shop, karat or tag"
+          />
+        </label>
+        <div className="segmented" role="group" aria-label="Show">
+          {(Object.keys(STATUSES) as Status[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              className="segmented-btn"
+              aria-pressed={status === s}
+              onClick={() => setStatus(s)}
+            >
+              {STATUSES[s]}
+            </button>
+          ))}
+        </div>
+        <label className="field">
+          <span>Sort</span>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as PieceSort)}
+          >
+            {(Object.keys(SORTS) as PieceSort[]).map((s) => (
+              <option key={s} value={s}>
+                {SORTS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {pieces.pieces === null ? (
+        <p role="status">Loading your pieces…</p>
+      ) : shown.length === 0 ? (
+        <p className="muted">
+          {query
+            ? "No pieces match that search."
+            : `No ${STATUSES[status].toLowerCase()} pieces.`}
+        </p>
+      ) : (
+        <ul className="piece-list">
+          {shown.map((piece) => {
+            const v = rates.rates ? valuePiece(piece, rates.rates) : null;
+            return (
+              <li key={piece.id}>
+                <a className="panel piece-card" href={`#/pieces/${piece.id}`}>
+                  <Photo
+                    store={pieces.store}
+                    id={piece.photoIds[0]}
+                    alt=""
+                    className="thumb"
+                  />
+                  <span className="piece-main">
+                    <span className="piece-name">{piece.name}</span>
+                    <span className="small muted">
+                      {PIECE_TYPES[piece.type]} · {piece.karat}K ·{" "}
+                      {formatGrams(piece.goldWeightMg)}
+                    </span>
+                  </span>
+                  {v && piece.status === "owned" && (
+                    <span className="piece-value">
+                      <Money fils={v.value} />
+                      <Gain fils={v.gain} ratio={v.gainRatio} />
+                    </span>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </main>
+  );
+}

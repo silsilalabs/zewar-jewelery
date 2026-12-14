@@ -1,0 +1,423 @@
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import { isKarat, KARATS, parseGrams, parseMoney } from "../gold.ts";
+import type { Condition, Piece, PieceType, Status } from "../gold.ts";
+import {
+  blankPiece,
+  CONDITIONS,
+  PIECE_TYPES,
+  pieceProblems,
+  STATUSES,
+} from "../pieces.ts";
+import { shrinkPhoto } from "../store.ts";
+import type { PiecesState } from "../usePieces.ts";
+import { Photo } from "../ui.tsx";
+
+type Draft = {
+  name: string;
+  type: PieceType;
+  karat: string;
+  goldWeight: string;
+  grossWeight: string;
+  purchaseDate: string;
+  purchasedFrom: string;
+  pricePaid: string;
+  makingCharges: string;
+  stonesValue: string;
+  condition: Condition;
+  status: Status;
+  soldDate: string;
+  soldPrice: string;
+  notes: string;
+  tags: string;
+};
+
+const grams = (mg: number | null) => (mg ? String(mg / 1000) : "");
+const money = (fils: number | null) =>
+  fils === null ? "" : (fils / 100).toFixed(2);
+
+function draftFrom(piece: Piece): Draft {
+  return {
+    name: piece.name,
+    type: piece.type,
+    karat: String(piece.karat),
+    goldWeight: grams(piece.goldWeightMg),
+    grossWeight: grams(piece.grossWeightMg),
+    purchaseDate: piece.purchaseDate ?? "",
+    purchasedFrom: piece.purchasedFrom,
+    pricePaid: piece.pricePaid ? money(piece.pricePaid) : "",
+    makingCharges: money(piece.makingCharges),
+    stonesValue: money(piece.stonesValue),
+    condition: piece.condition,
+    status: piece.status,
+    soldDate: piece.soldDate ?? "",
+    soldPrice: money(piece.soldPrice),
+    notes: piece.notes,
+    tags: piece.tags.join(", "),
+  };
+}
+
+type Problems = Partial<Record<keyof Draft, string>>;
+
+function pieceFrom(
+  base: Piece,
+  d: Draft,
+  photoIds: string[],
+): { piece: Piece; problems: Problems } {
+  const problems: Problems = {};
+  const karat = Number(d.karat);
+  const goldWeightMg = parseGrams(d.goldWeight);
+  if (d.goldWeight && goldWeightMg === null)
+    problems.goldWeight = "Enter grams, like 12.5.";
+  const grossWeightMg = d.grossWeight ? parseGrams(d.grossWeight) : null;
+  if (d.grossWeight && grossWeightMg === null)
+    problems.grossWeight = "Enter grams, like 14.2.";
+  const moneyField = (key: keyof Draft): number | null => {
+    const value = parseMoney(d[key]);
+    if (d[key].trim() && value === null)
+      problems[key] = "Enter an amount in AED, like 1250.50.";
+    return value;
+  };
+  const piece: Piece = {
+    ...base,
+    name: d.name.trim(),
+    type: d.type,
+    karat: isKarat(karat) ? karat : 22,
+    goldWeightMg: goldWeightMg ?? 0,
+    grossWeightMg,
+    purchaseDate: d.purchaseDate || null,
+    purchasedFrom: d.purchasedFrom.trim(),
+    pricePaid: moneyField("pricePaid") ?? 0,
+    makingCharges: moneyField("makingCharges"),
+    stonesValue: moneyField("stonesValue"),
+    condition: d.condition,
+    status: d.status,
+    soldDate: d.status === "sold" ? d.soldDate || null : null,
+    soldPrice: d.status === "sold" ? moneyField("soldPrice") : null,
+    notes: d.notes.trim(),
+    tags: d.tags
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 20),
+    photoIds,
+  };
+  const checks = pieceProblems(piece);
+  const fieldFor: Partial<Record<keyof Piece, keyof Draft>> = {
+    name: "name",
+    goldWeightMg: "goldWeight",
+    grossWeightMg: "grossWeight",
+    makingCharges: "makingCharges",
+    soldPrice: "soldPrice",
+    soldDate: "soldDate",
+  };
+  for (const [key, message] of Object.entries(checks)) {
+    const field = fieldFor[key as keyof Piece];
+    if (field && !problems[field]) problems[field] = message;
+  }
+  return { piece, problems };
+}
+
+export function PieceForm({
+  id,
+  pieces,
+}: {
+  id: string | null;
+  pieces: PiecesState;
+}) {
+  const existing = id ? pieces.pieces?.find((p) => p.id === id) : undefined;
+  const [base, setBase] = useState<Piece | null>(() =>
+    id ? null : blankPiece(new Date()),
+  );
+  const [draft, setDraft] = useState<Draft | null>(() =>
+    base ? draftFrom(base) : null,
+  );
+  const [photoIds, setPhotoIds] = useState<string[]>([]);
+  const [problems, setProblems] = useState<Problems>({});
+  const [saving, setSaving] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  // Photos added in this visit are deleted again if the form is left without saving.
+  const added = useRef<string[]>([]);
+  const saved = useRef(false);
+  const store = pieces.store;
+  useEffect(
+    () => () => {
+      if (saved.current) return;
+      for (const photo of added.current) void store.removePhoto(photo);
+    },
+    [store],
+  );
+
+  useEffect(() => {
+    if (existing && !base) {
+      setBase(existing);
+      setDraft(draftFrom(existing));
+      setPhotoIds(existing.photoIds);
+    }
+  }, [existing, base]);
+
+  if (pieces.pieces === null || (id && !existing && !base)) {
+    return (
+      <main className="wrap content">
+        <p role="status">
+          {pieces.pieces === null ? "Loading…" : "That piece wasn't found."}
+        </p>
+      </main>
+    );
+  }
+  if (!base || !draft) return null;
+
+  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setDraft((d) => (d ? { ...d, [key]: value } : d));
+  }
+
+  async function addPhotos(files: FileList | null) {
+    if (!files) return;
+    setPhotoError(null);
+    const fresh: string[] = [];
+    for (const file of [...files].slice(0, 12 - photoIds.length)) {
+      try {
+        fresh.push(await pieces.store.putPhoto(await shrinkPhoto(file)));
+      } catch {
+        setPhotoError(`${file.name} couldn't be added. Try a JPEG or PNG.`);
+      }
+    }
+    added.current.push(...fresh);
+    setPhotoIds((ids) => [...ids, ...fresh]);
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const result = pieceFrom(base!, draft!, photoIds);
+    setProblems(result.problems);
+    if (Object.keys(result.problems).length) {
+      document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+      return;
+    }
+    setSaving(true);
+    // Photos removed while editing are deleted only once the edit is saved.
+    for (const old of [...base!.photoIds, ...added.current]) {
+      if (!photoIds.includes(old)) await pieces.store.removePhoto(old);
+    }
+    await pieces.save(result.piece);
+    saved.current = true;
+    location.hash = `#/pieces/${result.piece.id}`;
+  }
+
+  const field = (
+    key: keyof Draft,
+    label: string,
+    input: React.ReactNode,
+    hint?: string,
+  ) => (
+    <div className="field">
+      <label htmlFor={`f-${key}`}>{label}</label>
+      {input}
+      {hint && !problems[key] && <span className="hint">{hint}</span>}
+      {problems[key] && (
+        <span className="field-error" id={`e-${key}`}>
+          {problems[key]}
+        </span>
+      )}
+    </div>
+  );
+  const text = (
+    key: keyof Draft,
+    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
+    <input
+      id={`f-${key}`}
+      value={draft[key]}
+      onChange={(e) => set(key, e.target.value as never)}
+      aria-invalid={problems[key] ? true : undefined}
+      aria-describedby={problems[key] ? `e-${key}` : undefined}
+      {...props}
+    />
+  );
+  const select = <T extends string>(
+    key: keyof Draft,
+    options: Record<T, string>,
+  ) => (
+    <select
+      id={`f-${key}`}
+      value={draft[key]}
+      onChange={(e) => set(key, e.target.value as never)}
+    >
+      {(Object.keys(options) as T[]).map((o) => (
+        <option key={o} value={o}>
+          {options[o]}
+        </option>
+      ))}
+    </select>
+  );
+  const karatOptions = Object.fromEntries(
+    KARATS.map((k) => [String(k), `${k}K`]),
+  ) as Record<string, string>;
+
+  return (
+    <main className="wrap content">
+      <p className="eyebrow">
+        <a href={id ? `#/pieces/${id}` : "#/pieces"}>
+          {id ? base.name : "Pieces"}
+        </a>
+      </p>
+      <h1 id="page-title" tabIndex={-1}>
+        {id ? "Edit piece" : "Add a piece"}
+      </h1>
+      <form className="piece-form" onSubmit={submit} noValidate>
+        <section className="panel">
+          <div className="panel-body form-grid">
+            {field(
+              "name",
+              "Name",
+              text("name", { autoComplete: "off", maxLength: 120 }),
+            )}
+            {field("type", "Type", select("type", PIECE_TYPES))}
+            {field("karat", "Karat", select("karat", karatOptions))}
+            {field(
+              "goldWeight",
+              "Gold weight (g)",
+              text("goldWeight", { inputMode: "decimal" }),
+              "Without stones. It's on the receipt or the tag.",
+            )}
+            {field(
+              "grossWeight",
+              "Total weight (g)",
+              text("grossWeight", { inputMode: "decimal" }),
+              "Optional, with stones.",
+            )}
+            {field("condition", "Condition", select("condition", CONDITIONS))}
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Purchase</h2>
+          </div>
+          <div className="panel-body form-grid">
+            {field(
+              "purchaseDate",
+              "Date bought",
+              text("purchaseDate", { type: "date" }),
+            )}
+            {field(
+              "purchasedFrom",
+              "Bought from",
+              text("purchasedFrom", { maxLength: 120 }),
+            )}
+            {field(
+              "pricePaid",
+              "Total paid (AED)",
+              text("pricePaid", { inputMode: "decimal" }),
+              "Everything you paid, including making charges and VAT. Leave empty for a gift.",
+            )}
+            {field(
+              "makingCharges",
+              "Making charges (AED)",
+              text("makingCharges", { inputMode: "decimal" }),
+              "Optional, the part of the price that wasn't gold.",
+            )}
+            {field(
+              "stonesValue",
+              "Stones value (AED)",
+              text("stonesValue", { inputMode: "decimal" }),
+              "Optional, your estimate. Added to the gold value.",
+            )}
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Status and notes</h2>
+          </div>
+          <div className="panel-body form-grid">
+            {field("status", "Status", select("status", STATUSES))}
+            {draft.status === "sold" && (
+              <>
+                {field(
+                  "soldDate",
+                  "Date sold",
+                  text("soldDate", { type: "date" }),
+                )}
+                {field(
+                  "soldPrice",
+                  "Sold for (AED)",
+                  text("soldPrice", { inputMode: "decimal" }),
+                )}
+              </>
+            )}
+            {field(
+              "tags",
+              "Tags",
+              text("tags"),
+              "Separate with commas, like wedding, mum.",
+            )}
+            <div className="field wide">
+              <label htmlFor="f-notes">Notes</label>
+              <textarea
+                id="f-notes"
+                rows={3}
+                maxLength={4000}
+                value={draft.notes}
+                onChange={(e) => set("notes", e.target.value)}
+              />
+            </div>
+          </div>
+        </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <h2>Photos</h2>
+          </div>
+          <div className="panel-body">
+            {photoIds.length > 0 && (
+              <ul className="gallery editable">
+                {photoIds.map((photo, i) => (
+                  <li key={photo}>
+                    <Photo
+                      store={pieces.store}
+                      id={photo}
+                      alt={`Photo ${i + 1}`}
+                      className="gallery-photo"
+                    />
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() =>
+                        setPhotoIds((ids) => ids.filter((x) => x !== photo))
+                      }
+                    >
+                      Remove photo {i + 1}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {photoIds.length < 12 && (
+              <label className="secondary file-button">
+                Add photos
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={(e) => {
+                    void addPhotos(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            )}
+            {photoError && <p role="alert">{photoError}</p>}
+            <p className="hint">
+              Photos stay on this device and are resized to save space.
+            </p>
+          </div>
+        </section>
+        <div className="form-actions">
+          <button type="submit" className="primary" disabled={saving}>
+            {saving ? "Saving…" : id ? "Save changes" : "Add piece"}
+          </button>
+          <a href={id ? `#/pieces/${id}` : "#/pieces"}>Cancel</a>
+        </div>
+      </form>
+    </main>
+  );
+}
