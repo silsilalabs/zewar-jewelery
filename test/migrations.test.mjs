@@ -1,0 +1,233 @@
+// Applies supabase/migrations to an in-memory Postgres (PGlite) with small stand-ins for
+// Supabase's auth and storage schemas, then checks the ownership rules as two made-up users.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+
+const ALICE = "00000000-0000-4000-8000-00000000000a";
+const BOB = "00000000-0000-4000-8000-00000000000b";
+
+const supabaseStandIns = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text, public boolean,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated;
+  grant all on storage.objects to authenticated;
+  grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  insert into auth.users values ('${ALICE}'), ('${BOB}');
+`;
+
+async function database() {
+  const db = new PGlite();
+  await db.exec(supabaseStandIns);
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  for (const file of (await readdir(dir))
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
+    await db.exec(await readFile(new URL(file, dir), "utf8"));
+  }
+  return db;
+}
+
+async function as(db, user, sql, params = []) {
+  await db.exec(
+    `reset role; select set_config('request.jwt.claim.sub', '${user ?? ""}', false);`,
+  );
+  await db.exec(user ? "set role authenticated" : "set role anon");
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.exec("reset role");
+  }
+}
+
+const insertPiece = `insert into public.zewar_pieces (name, karat, gold_weight_mg, price_paid)
+  values ($1, 22, 10000, 300000) returning id`;
+
+test("people see and change only their own pieces", async () => {
+  const db = await database();
+  const { rows } = await as(db, ALICE, insertPiece, ["Alice's ring"]);
+  const id = rows[0].id;
+  assert.equal(
+    (await as(db, ALICE, "select * from public.zewar_pieces")).rows.length,
+    1,
+  );
+  assert.equal(
+    (await as(db, BOB, "select * from public.zewar_pieces")).rows.length,
+    0,
+  );
+  const update = await as(
+    db,
+    BOB,
+    "update public.zewar_pieces set name = 'x' where id = $1",
+    [id],
+  );
+  assert.equal(update.affectedRows, 0);
+  const remove = await as(
+    db,
+    BOB,
+    "delete from public.zewar_pieces where id = $1",
+    [id],
+  );
+  assert.equal(remove.affectedRows, 0);
+  await assert.rejects(
+    as(
+      db,
+      BOB,
+      `insert into public.zewar_pieces (user_id, name, karat, gold_weight_mg) values ($1, 'x', 22, 1)`,
+      [ALICE],
+    ),
+    /row-level security/,
+  );
+  await assert.rejects(
+    as(db, ALICE, "update public.zewar_pieces set user_id = $1 where id = $2", [
+      BOB,
+      id,
+    ]),
+    /row-level security/,
+  );
+});
+
+test("signed-out visitors can't read or write anything", async () => {
+  const db = await database();
+  await as(db, ALICE, insertPiece, ["Ring"]);
+  await assert.rejects(
+    as(db, null, "select * from public.zewar_pieces"),
+    /permission denied/,
+  );
+  await assert.rejects(
+    as(db, null, insertPiece, ["Ring"]),
+    /permission denied/,
+  );
+});
+
+test("the table refuses values the app would never write", async () => {
+  const db = await database();
+  const bad = [
+    [
+      "karat",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg) values ('x', 23, 1)",
+    ],
+    [
+      "weight",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg) values ('x', 22, 0)",
+    ],
+    [
+      "blank name",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg) values ('  ', 22, 1)",
+    ],
+    [
+      "gross",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg, gross_weight_mg) values ('x', 22, 10, 5)",
+    ],
+    [
+      "making",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg, price_paid, making_charges) values ('x', 22, 1, 10, 20)",
+    ],
+    [
+      "sold without price",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg, status) values ('x', 22, 1, 'sold')",
+    ],
+    [
+      "sale before purchase",
+      "insert into public.zewar_pieces (name, karat, gold_weight_mg, status, sold_price, purchase_date, sold_date) values ('x', 22, 1, 'sold', 5, '2025-02-01', '2025-01-01')",
+    ],
+  ];
+  for (const [label, sql] of bad) {
+    await assert.rejects(
+      as(db, ALICE, sql),
+      /violates check constraint/,
+      label,
+    );
+  }
+});
+
+test("photos attach only to the owner's own pieces, in their own folder", async () => {
+  const db = await database();
+  const alicePiece = (await as(db, ALICE, insertPiece, ["Ring"])).rows[0].id;
+  const bobPiece = (await as(db, BOB, insertPiece, ["Chain"])).rows[0].id;
+  const photo = `insert into public.zewar_piece_photos (piece_id, storage_path) values ($1, $2)`;
+  await as(db, ALICE, photo, [alicePiece, `${ALICE}/${alicePiece}/1.jpg`]);
+  await assert.rejects(
+    as(db, ALICE, photo, [bobPiece, `${ALICE}/${bobPiece}/1.jpg`]),
+    /someone else/,
+  );
+  await assert.rejects(
+    as(db, ALICE, photo, [alicePiece, `${BOB}/${alicePiece}/2.jpg`]),
+    /violates check constraint/,
+  );
+  for (let i = 2; i <= 12; i++) {
+    await as(db, ALICE, photo, [alicePiece, `${ALICE}/${alicePiece}/${i}.jpg`]);
+  }
+  await assert.rejects(
+    as(db, ALICE, photo, [alicePiece, `${ALICE}/${alicePiece}/13.jpg`]),
+    /at most 12/,
+  );
+  await as(db, ALICE, "delete from public.zewar_pieces where id = $1", [
+    alicePiece,
+  ]);
+  assert.equal(
+    (await as(db, ALICE, "select * from public.zewar_piece_photos")).rows
+      .length,
+    0,
+  );
+});
+
+test("photo files are only reachable in the owner's folder", async () => {
+  const db = await database();
+  const put =
+    "insert into storage.objects (bucket_id, name) values ('piece-photos', $1)";
+  await as(db, ALICE, put, [`${ALICE}/p/1.jpg`]);
+  await assert.rejects(
+    as(db, ALICE, put, [`${BOB}/p/1.jpg`]),
+    /row-level security/,
+  );
+  assert.equal(
+    (await as(db, BOB, "select * from storage.objects")).rows.length,
+    0,
+  );
+  const bucket = await db.query(
+    "select public from storage.buckets where id = 'piece-photos'",
+  );
+  assert.equal(bucket.rows[0].public, false);
+});
+
+test("jeweller rates are one per karat per person", async () => {
+  const db = await database();
+  const put =
+    "insert into public.zewar_board_rates (karat, fils_per_gram) values (22, $1)";
+  await as(db, ALICE, put, [38000]);
+  await assert.rejects(as(db, ALICE, put, [39000]), /duplicate key/);
+  assert.equal(
+    (await as(db, BOB, "select * from public.zewar_board_rates")).rows.length,
+    0,
+  );
+});
+
+test("updated_at is set by the database", async () => {
+  const db = await database();
+  const id = (await as(db, ALICE, insertPiece, ["Ring"])).rows[0].id;
+  const { rows } = await as(
+    db,
+    ALICE,
+    "update public.zewar_pieces set name = 'Ring 2', updated_at = '2000-01-01' where id = $1 returning updated_at",
+    [id],
+  );
+  assert.ok(new Date(rows[0].updated_at).getFullYear() > 2000);
+});
