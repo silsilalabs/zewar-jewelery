@@ -8,6 +8,7 @@ import {
   withoutAuthParams,
 } from "./backend.ts";
 import { getSupabase, supabaseConfig } from "./supabase.ts";
+import { product } from "./product.ts";
 import type { ReactNode } from "react";
 
 type Status =
@@ -138,8 +139,8 @@ export function Account({
         <div className="panel-body">
           <h2 id="account-status">Sign-in isn't set up here</h2>
           <p>
-            This copy of Zewar has no server settings, so nobody can sign in and
-            nothing can be saved.
+            This copy of {product.name} has no server settings, so nobody can
+            sign in and nothing can be saved.
           </p>
         </div>
       </section>

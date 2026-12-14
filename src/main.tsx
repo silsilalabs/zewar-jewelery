@@ -101,7 +101,7 @@ function App() {
     page = (
       <Account
         {...auth}
-        reason="Sign in to see your collection. Zewar keeps your pieces in your account."
+        reason={`Sign in to see your collection. ${product.name} keeps your pieces in your account.`}
       />
     );
   } else
@@ -130,9 +130,14 @@ function App() {
       case "account":
         page = (
           <Account {...auth}>
-            <MovePanel pieces={pieces} />
-            <DataPanel pieces={pieces} />
-            <ConnectedApps session={auth.session} />
+            {/* These read and write the account, so they wait for a signed-in, ready store. */}
+            {auth.session && choice.store && (
+              <>
+                <MovePanel pieces={pieces} />
+                <DataPanel pieces={pieces} />
+                <ConnectedApps session={auth.session} />
+              </>
+            )}
           </Account>
         );
         break;
