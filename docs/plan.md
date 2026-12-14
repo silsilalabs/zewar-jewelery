@@ -4,8 +4,8 @@ Zewar is the detailed gold and jewellery record in the Silsila Labs family. Sifr
 
 ## Stages
 
-1. **On-device app (this version).** Pieces, photos, live rates, valuation and a JSON copy, all in the browser. No account.
-2. **Accounts and sync.** A Supabase project for Zewar: sign in by email link, pieces and rates in Postgres, photos in a private storage bucket, the on-device pieces uploaded on first sign-in. The schema is in `supabase/migrations/`, and `npm test` checks its ownership rules in an in-memory Postgres (PGlite).
+1. **On-device app.** Pieces, photos, live rates, valuation and a JSON copy, all in the browser. No account.
+2. **Accounts and sync (this version).** A Supabase project for Zewar: sign in by email link, pieces and rates in Postgres, photos in a private storage bucket, the on-device pieces moved to the account from the Account page, each one cleared from the device once it's stored. The schema is in `supabase/migrations/`, and `npm test` checks its ownership rules in an in-memory Postgres (PGlite).
 3. **Sifr link.** Edge functions that let a person connect Zewar to Sifr with a one-time code and share a read-only portfolio summary. See [sifr-link.md](sifr-link.md).
 4. **Android.** A Capacitor wrapper like Sifr's, once the web app has settled.
 
