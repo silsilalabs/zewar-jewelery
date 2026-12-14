@@ -171,6 +171,8 @@ export type Piece = {
   serial: string;
   /** Jewellery kept as savings rather than worn. Zakat counts it even when worn jewellery is left out. */
   heldAsSavings: boolean;
+  /** Whether a connected Sifr counts it in the totals Zewar sends. Off keeps it in Zewar only. */
+  includeInSifr: boolean;
   condition: Condition;
   status: Status;
   soldDate: string | null;

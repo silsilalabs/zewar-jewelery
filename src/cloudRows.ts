@@ -18,6 +18,7 @@ export type PieceRow = {
   mint: string;
   serial: string;
   held_as_savings: boolean;
+  include_in_sifr?: boolean;
   condition: string;
   status: string;
   sold_date: string | null;
@@ -85,6 +86,7 @@ export function pieceToRow(piece: Piece): PieceRow {
     serial: piece.serial.slice(0, 60),
     held_as_savings:
       piece.heldAsSavings && piece.type !== "coin" && piece.type !== "bar",
+    include_in_sifr: piece.includeInSifr,
     condition: piece.condition,
     status: piece.status,
     sold_date: piece.status === "sold" ? piece.soldDate : null,
@@ -117,6 +119,7 @@ export function rowToPiece(
     mint: row.mint,
     serial: row.serial,
     heldAsSavings: row.held_as_savings,
+    includeInSifr: row.include_in_sifr !== false,
     condition: row.condition,
     status: row.status,
     soldDate: row.sold_date,

@@ -217,6 +217,7 @@ export function demoPieces(now: Date): Piece[] {
     mint: "",
     serial: "",
     heldAsSavings: false,
+    includeInSifr: true,
     condition: "good",
     status: "owned",
     soldDate: null,
