@@ -93,3 +93,26 @@ export function withoutAuthParams(href: string): string | null {
   }
   return changed ? url.toString() : null;
 }
+
+/**
+ * True when the Supabase project has Google sign-in turned on, read from its public
+ * /auth/v1/settings. Any failure counts as off, so the button only shows when it can work.
+ */
+export async function googleSignInEnabled(
+  url: string,
+  key: string,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const response = await fetcher(`${url}/auth/v1/settings`, {
+      headers: { apikey: key },
+    });
+    if (!response.ok) return false;
+    const data = (await response.json().catch(() => null)) as {
+      external?: { google?: unknown };
+    } | null;
+    return data?.external?.google === true;
+  } catch {
+    return false;
+  }
+}

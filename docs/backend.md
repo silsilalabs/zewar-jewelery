@@ -8,7 +8,7 @@ The backend is optional. With no Supabase variables set, the starter runs as a s
 
 - `src/backend.ts`: reads and checks the Supabase settings. A half-set config, a non-https URL, or a secret key fails the app at startup rather than leaking or half-working. Tested in `test/backend.test.mjs`.
 - `src/supabase.ts`: `getSupabase()` returns a shared client, or `null` with no backend. The SDK loads in its own chunk only when a backend is configured.
-- `src/Account.tsx`: `useSession()` plus a `#/account` page with email magic-link sign-in (PKCE) and sign-out.
+- `src/Account.tsx`: `useSession()` plus a `#/account` page with email magic-link sign-in (PKCE), Google sign-in and sign-out. The Google button only shows when the project's public `/auth/v1/settings` reports Google as on.
 
 The workspace stays public. To make a route signed-in only, check `useSession()` and send signed-out visitors to `#/account`. Remember that hiding a page is not access control: protect the data with row level security.
 
@@ -21,7 +21,8 @@ The workspace stays public. To make a route signed-in only, check `useSession()`
    - `http://localhost:5173/**` for local development
    - `https://<your-domain>/**` for production
    - `https://*-<vercel-team-slug>.vercel.app/**` for Vercel preview deployments
-5. The default Supabase email sender is rate limited and only meant for testing. Before launch, set up custom SMTP under **Authentication > Emails** and edit the magic-link template.
+5. For Google sign-in, turn on **Authentication > Sign In / Providers > Google** with an OAuth client ID and secret from Google Cloud. In that Google client, add `https://<project-ref>.supabase.co/auth/v1/callback` to **Authorized redirect URIs**. The Redirect URLs above also cover where Google sends people back.
+6. The default Supabase email sender is rate limited and only meant for testing. Before launch, set up custom SMTP under **Authentication > Emails** and edit the magic-link template.
 
 Never put the `service_role` key or a secret key (`sb_secret_...`) in a `VITE_` variable, in this repository, or in the browser. Anything prefixed `VITE_` is shipped to every visitor. Server-only work belongs in an edge function or a server, with its secrets in that environment.
 
