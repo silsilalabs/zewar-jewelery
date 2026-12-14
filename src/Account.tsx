@@ -4,14 +4,16 @@ import type { Session } from "@supabase/supabase-js";
 import {
   authCallbackError,
   authRedirectFrom,
+  googleSignInEnabled,
   withoutAuthParams,
 } from "./backend.ts";
-import { getSupabase } from "./supabase.ts";
+import { getSupabase, supabaseConfig } from "./supabase.ts";
 import type { ReactNode } from "react";
 
 type Status =
   | { kind: "idle" }
   | { kind: "sending" }
+  | { kind: "google" }
   | { kind: "sent"; email: string }
   | { kind: "error"; message: string };
 
@@ -49,7 +51,7 @@ export function useSession(): AuthState {
           ? null
           : (previous.callbackError ??
             (error || hadCode
-              ? "That sign-in link didn't work. Request a new one and open it in this browser."
+              ? "That sign-in didn't complete. Try again in this browser."
               : null)),
       }));
       const listener = supabase.auth.onAuthStateChange((_event, next) => {
@@ -74,7 +76,33 @@ export function Account({
   children,
 }: AuthState & { children?: ReactNode }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [google, setGoogle] = useState(false);
   const pending = getSupabase();
+
+  useEffect(() => {
+    if (!supabaseConfig) return;
+    let active = true;
+    googleSignInEnabled(supabaseConfig.url, supabaseConfig.key).then(
+      (enabled) => {
+        if (active) setGoogle(enabled);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function signInWithGoogle() {
+    if (!pending) return;
+    setStatus({ kind: "google" });
+    const supabase = await pending;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: authRedirectFrom(location.href) },
+    });
+    // On success the browser leaves for Google, so only an error lands here.
+    if (error) setStatus({ kind: "error", message: error.message });
+  }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,6 +164,21 @@ export function Account({
       <section className="panel" aria-labelledby="account-status">
         <div className="panel-body">
           <h2 id="account-status">Sign in</h2>
+          {google && (
+            <>
+              <button
+                type="button"
+                className="primary"
+                onClick={signInWithGoogle}
+                disabled={status.kind === "google"}
+              >
+                {status.kind === "google"
+                  ? "Opening Google…"
+                  : "Continue with Google"}
+              </button>
+              <p className="muted">Or sign in with your email.</p>
+            </>
+          )}
           <p>We'll email you a link. No password needed.</p>
           <form className="stack" onSubmit={signIn}>
             <label htmlFor="email">Email</label>
@@ -148,7 +191,7 @@ export function Account({
             />
             <button
               type="submit"
-              className="primary"
+              className={google ? undefined : "primary"}
               disabled={status.kind === "sending"}
             >
               {status.kind === "sending" ? "Sending…" : "Email me a link"}

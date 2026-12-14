@@ -102,3 +102,28 @@ test("a failed callback's error is reported", () => {
   );
   assert.equal(authCallbackError("https://app.example/?code=abc"), null);
 });
+
+test("Google sign-in shows only when the project turns it on", async () => {
+  const { googleSignInEnabled } = await import("../src/backend.ts");
+  const reply = (status, body) => async (url, init) => {
+    assert.equal(url, "https://example.supabase.co/auth/v1/settings");
+    assert.equal(init.headers.apikey, "sb_publishable_abc");
+    return new Response(JSON.stringify(body), { status });
+  };
+  const check = (fetcher) =>
+    googleSignInEnabled(
+      "https://example.supabase.co",
+      "sb_publishable_abc",
+      fetcher,
+    );
+  assert.equal(await check(reply(200, { external: { google: true } })), true);
+  assert.equal(await check(reply(200, { external: { google: false } })), false);
+  assert.equal(await check(reply(200, { external: {} })), false);
+  assert.equal(await check(reply(500, { external: { google: true } })), false);
+  assert.equal(
+    await check(async () => {
+      throw new Error("offline");
+    }),
+    false,
+  );
+});
