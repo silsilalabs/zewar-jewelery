@@ -74,7 +74,8 @@ export function Account({
   session,
   callbackError,
   children,
-}: AuthState & { children?: ReactNode }) {
+  reason,
+}: AuthState & { children?: ReactNode; reason?: string }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [google, setGoogle] = useState(false);
   const pending = getSupabase();
@@ -135,10 +136,10 @@ export function Account({
     body = (
       <section className="panel" aria-labelledby="account-status">
         <div className="panel-body">
-          <h2 id="account-status">No account needed yet</h2>
+          <h2 id="account-status">Sign-in isn't set up here</h2>
           <p>
-            Zewar is running without a server, so there's nothing to sign in to.
-            Your records stay on this device.
+            This copy of Zewar has no server settings, so nobody can sign in and
+            nothing can be saved.
           </p>
         </div>
       </section>
@@ -218,6 +219,7 @@ export function Account({
       <h1 id="page-title" tabIndex={-1}>
         Your account
       </h1>
+      {reason && !session && <p>{reason}</p>}
       {body}
       {children}
     </main>

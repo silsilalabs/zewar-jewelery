@@ -1,24 +1,25 @@
 /*
- * Zewar's palette. The shared Silsila tokens load first (src/silsila-tokens.css);
- * these values override them for data-brand="zewar". Edit here to change Zewar's colours.
+ * Zewar's palette, from the Zewar brand kit (Signet direction, Silsila terracotta).
+ * The shared Silsila tokens load first (src/silsila-tokens.css); these values override
+ * them for data-brand="zewar". Edit here to change Zewar's colours.
+ *
+ * Amber (--sl-highlight) is decorative only: never text, a trend colour or the only cue.
+ * Gains and losses use the shared status green and red, never the brand clay.
  */
 [data-brand="zewar"] {
-  --sl-icon-bg: #12362c;
-  --sl-primary: #1e5546;
+  --sl-icon-bg: #682b21;
+  --sl-primary: #963e2d;
   --sl-on-primary: #fdf8f0;
-  --sl-secondary: #dcede5;
-  --sl-on-secondary: #173a31;
-  --sl-highlight: #c9962b;
-  --zw-gain: #2f6b48;
-  --zw-loss: #9e493e;
+  --sl-secondary: #f8ddd1;
+  --sl-on-secondary: #50281f;
+  --sl-highlight: #f2b843;
+  --zw-gain: var(--sl-success-fg);
+  --zw-loss: var(--sl-danger-fg);
 }
 
 [data-brand="zewar"][data-theme="dark"] {
-  --sl-primary: #8fd3bc;
-  --sl-on-primary: #0e2c24;
-  --sl-secondary: #1e3b33;
-  --sl-on-secondary: #daf0e7;
-  --sl-highlight: #e8c15f;
-  --zw-gain: #8fd3a8;
-  --zw-loss: #f2a596;
+  --sl-primary: #f5aa92;
+  --sl-on-primary: #431b14;
+  --sl-secondary: #512b23;
+  --sl-on-secondary: #fbe0d4;
 }

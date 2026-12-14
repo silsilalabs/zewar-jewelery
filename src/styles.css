@@ -71,12 +71,10 @@ body {
   font-weight: 700;
   font-size: var(--sl-text-xl);
 }
-.brand-dot {
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
-  border-radius: 50%;
-  background: var(--sl-highlight);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sl-highlight) 30%, transparent);
+.brand-icon {
+  inline-size: 2rem;
+  block-size: 2rem;
+  flex: none;
 }
 :focus-visible {
   outline: 2px solid var(--sl-primary);

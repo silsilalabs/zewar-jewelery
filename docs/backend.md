@@ -2,7 +2,7 @@
 
 Silsila Labs products use [Supabase](https://supabase.com) as their standard backend: Postgres, auth, storage, and edge functions, all open source. Start on the free tier and move to Pro once real users depend on the app. Sites deploy on Vercel.
 
-The backend is optional. With no Supabase variables set, the starter runs as a static site and the account page says that no backend is connected. Add Supabase when the product needs accounts or sync, not before.
+Zewar needs its Supabase backend: people sign in, and their pieces live in their account. With no Supabase variables set (a local copy, say), the app still builds, but nobody can sign in and nothing can be saved.
 
 ## What the starter includes
 

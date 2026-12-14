@@ -532,7 +532,8 @@ export function PieceForm({
             )}
             {photoError && <p role="alert">{photoError}</p>}
             <p className="hint">
-              Photos stay on this device and are resized to save space.
+              Photos are saved with the piece in your account, resized to save
+              space.
             </p>
           </div>
         </section>

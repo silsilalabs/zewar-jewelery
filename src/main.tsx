@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account, useSession } from "./Account.tsx";
 import { product } from "./product.ts";
+import brandIcon from "../brand/logo/zewar.svg";
 import { hrefFor, oppositeTheme, routeFrom, themeFrom } from "./settings.ts";
 import type { Route } from "./settings.ts";
 import { useAccountStore } from "./useAccountStore.ts";
@@ -93,41 +94,51 @@ function App() {
   }, [theme]);
   const nextTheme = oppositeTheme(theme);
 
+  // Everything but the landing and the account page needs a signed-in account.
+  const signedOut = auth.session === null;
   let page;
-  switch (route.name) {
-    case "portfolio":
-      page = <PortfolioPage pieces={pieces} rates={rates} />;
-      break;
-    case "pieces":
-      page = <PiecesPage pieces={pieces} rates={rates} />;
-      break;
-    case "new":
-      page = <PieceForm key="new" id={null} pieces={pieces} />;
-      break;
-    case "edit":
-      page = <PieceForm key={route.id} id={route.id} pieces={pieces} />;
-      break;
-    case "piece":
-      page = <PieceDetail id={route.id} pieces={pieces} rates={rates} />;
-      break;
-    case "rates":
-      page = <RatesPage rates={rates} />;
-      break;
-    case "zakat":
-      page = <ZakatPage pieces={pieces} rates={rates} />;
-      break;
-    case "account":
-      page = (
-        <Account {...auth}>
-          <MovePanel pieces={pieces} />
-          <DataPanel pieces={pieces} />
-          <ConnectedApps session={auth.session} />
-        </Account>
-      );
-      break;
-    default:
-      page = <Landing />;
-  }
+  if (signedOut && route.name !== "landing" && route.name !== "account") {
+    page = (
+      <Account
+        {...auth}
+        reason="Sign in to see your collection. Zewar keeps your pieces in your account."
+      />
+    );
+  } else
+    switch (route.name) {
+      case "portfolio":
+        page = <PortfolioPage pieces={pieces} rates={rates} />;
+        break;
+      case "pieces":
+        page = <PiecesPage pieces={pieces} rates={rates} />;
+        break;
+      case "new":
+        page = <PieceForm key="new" id={null} pieces={pieces} />;
+        break;
+      case "edit":
+        page = <PieceForm key={route.id} id={route.id} pieces={pieces} />;
+        break;
+      case "piece":
+        page = <PieceDetail id={route.id} pieces={pieces} rates={rates} />;
+        break;
+      case "rates":
+        page = <RatesPage rates={rates} />;
+        break;
+      case "zakat":
+        page = <ZakatPage pieces={pieces} rates={rates} />;
+        break;
+      case "account":
+        page = (
+          <Account {...auth}>
+            <MovePanel pieces={pieces} />
+            <DataPanel pieces={pieces} />
+            <ConnectedApps session={auth.session} />
+          </Account>
+        );
+        break;
+      default:
+        page = <Landing signedIn={Boolean(auth.session)} />;
+    }
 
   return (
     <>
@@ -143,7 +154,13 @@ function App() {
       </a>
       <header className="page-header wrap">
         <a className="brand-mark" href="#/">
-          <span className="brand-dot" aria-hidden="true" />
+          <img
+            className="brand-icon"
+            src={brandIcon}
+            alt=""
+            width={32}
+            height={32}
+          />
           {product.name}
         </a>
         <nav aria-label="Main navigation">
@@ -172,7 +189,7 @@ function App() {
   );
 }
 
-function Landing() {
+function Landing({ signedIn }: { signedIn: boolean }) {
   return (
     <main className="wrap content landing">
       <p className="eyebrow">Silsila Labs</p>
@@ -185,10 +202,19 @@ function Landing() {
         its condition and photos. It values the whole collection at today's gold
         rate and shows how it stands against what you spent.
       </p>
-      <p>No account needed. Your records stay on your device.</p>
-      <a href="#/app" className="primary">
-        Open your portfolio
-      </a>
+      <p>
+        Sign in and your collection is kept in your account, so it's there on
+        any device.
+      </p>
+      {signedIn ? (
+        <a href="#/app" className="primary">
+          Open your portfolio
+        </a>
+      ) : (
+        <a href="#/account" className="primary">
+          Sign in to start
+        </a>
+      )}
     </main>
   );
 }
