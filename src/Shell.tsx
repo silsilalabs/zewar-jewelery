@@ -100,7 +100,7 @@ export function whoFor(email: string | undefined): Who {
 export const DEMO_WHO: Who = {
   name: "Demo",
   initial: "D",
-  caption: "Not saved",
+  caption: "Sample",
   status: "Exploring",
   title: "Demo collection",
   signOutLabel: "Leave the demo",
