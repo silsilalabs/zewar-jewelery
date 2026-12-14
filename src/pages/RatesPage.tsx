@@ -14,11 +14,14 @@ import { RatesStrip } from "./RatesStrip.tsx";
 
 export function RatesPage({ rates }: { rates: RatesState }) {
   return (
-    <main className="wrap content">
-      <p className="eyebrow">Rates</p>
-      <h1 id="page-title" tabIndex={-1}>
-        Metal rates
-      </h1>
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <h1 id="page-title" tabIndex={-1}>
+            Metal rates
+          </h1>
+        </div>
+      </div>
       <p>
         Zewar values each metal at its live price for fine metal, scaled by the
         piece's purity. Jewellers and bullion dealers buy and sell a little
@@ -50,7 +53,7 @@ export function RatesPage({ rates }: { rates: RatesState }) {
           </div>
         </section>
       ))}
-    </main>
+    </div>
   );
 }
 

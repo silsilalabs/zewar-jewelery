@@ -10,6 +10,11 @@ import {
 import { getSupabase, supabaseConfig } from "./supabase.ts";
 import { product } from "./product.ts";
 import type { ReactNode } from "react";
+import { ChartLine, Gem, HandCoins } from "lucide-react";
+import brandIcon from "../brand/logo/zewar.svg";
+import googleMark from "./assets/google.svg";
+import type { Theme } from "./settings.ts";
+import { ThemeButton } from "./Shell.tsx";
 
 type Status =
   | { kind: "idle" }
@@ -71,12 +76,15 @@ export function useSession(): AuthState {
   return state;
 }
 
-export function Account({
-  session,
-  callbackError,
-  children,
-  reason,
-}: AuthState & { children?: ReactNode; reason?: string }) {
+/** Signs the current account out, if a backend is set up. */
+export async function signOut(): Promise<void> {
+  const pending = getSupabase();
+  if (!pending) return;
+  const supabase = await pending;
+  await supabase.auth.signOut();
+}
+
+function SignInForm({ callbackError }: { callbackError: string | null }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [google, setGoogle] = useState(false);
   const pending = getSupabase();
@@ -125,104 +133,177 @@ export function Account({
     );
   }
 
-  async function signOut() {
-    if (!pending) return;
-    const supabase = await pending;
-    await supabase.auth.signOut();
-    setStatus({ kind: "idle" });
-  }
-
-  let body;
-  if (!pending) {
-    body = (
-      <section className="panel" aria-labelledby="account-status">
-        <div className="panel-body">
-          <h2 id="account-status">Sign-in isn't set up here</h2>
-          <p>
-            This copy of {product.name} has no server settings, so nobody can
-            sign in and nothing can be saved.
+  return (
+    <>
+      {google && (
+        <>
+          <button
+            type="button"
+            className="google-button"
+            onClick={signInWithGoogle}
+            disabled={status.kind === "google"}
+          >
+            <img src={googleMark} alt="" width={20} height={20} />
+            {status.kind === "google"
+              ? "Opening Google…"
+              : "Continue with Google"}
+          </button>
+          <p className="divider">
+            <span>or with your email</span>
           </p>
-        </div>
-      </section>
+        </>
+      )}
+      <form className="stack" onSubmit={signIn}>
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+        />
+        <button
+          type="submit"
+          className="primary"
+          disabled={status.kind === "sending"}
+        >
+          {status.kind === "sending" ? "Sending…" : "Email me a link"}
+        </button>
+      </form>
+      <p className="muted small">We'll email you a link. No password needed.</p>
+      <p role="status">
+        {status.kind === "sent" && `Check ${status.email} for a sign-in link.`}
+      </p>
+      {status.kind === "error" ? (
+        <p role="alert">{status.message}</p>
+      ) : (
+        status.kind === "idle" &&
+        callbackError && <p role="alert">{callbackError}</p>
+      )}
+    </>
+  );
+}
+
+const FEATURES = [
+  { icon: Gem, text: "Every piece with its photos, karat, weight and receipt" },
+  { icon: ChartLine, text: "What it's worth today against what you paid" },
+  { icon: HandCoins, text: "An estimate of zakat on your gold and silver" },
+];
+
+/** The signed-out screen: what the app is on one side, sign-in on the other. */
+export function AuthScreen({
+  session,
+  callbackError,
+  reason,
+  theme,
+  onToggleTheme,
+}: AuthState & {
+  reason?: string;
+  theme: Theme;
+  onToggleTheme: () => void;
+}) {
+  const configured = getSupabase() !== null;
+  let body: ReactNode;
+  if (!configured) {
+    body = (
+      <>
+        <h2 id="account-status">Sign-in isn't set up here</h2>
+        <p>
+          This copy of {product.name} has no server settings, so nobody can sign
+          in and nothing can be saved.
+        </p>
+      </>
     );
   } else if (session === undefined) {
     body = <p role="status">Checking your session…</p>;
-  } else if (session) {
+  } else {
     body = (
+      <>
+        <h2 id="account-status">Sign in</h2>
+        <p className="muted">
+          {reason ??
+            `${product.name} keeps your collection in your account, so it's there on any device.`}
+        </p>
+        <SignInForm callbackError={callbackError} />
+      </>
+    );
+  }
+  return (
+    <div className="auth-layout">
+      <section className="auth-story">
+        <a className="brand" href="#/">
+          <img
+            className="brand-icon"
+            src={brandIcon}
+            alt=""
+            width={30}
+            height={30}
+          />
+          {product.name}
+        </a>
+        <div className="auth-landing">
+          <p className="eyebrow">Silsila Labs</p>
+          <h1 id="page-title" tabIndex={-1}>
+            {product.tagline}
+          </h1>
+          <p>
+            {product.name} keeps a record of every piece of gold and jewellery
+            you own: its karat and weight, when and where you bought it, what
+            you paid, its condition and photos. It values the whole collection
+            at today's rate and shows how it stands against what you spent.
+          </p>
+          <ul className="auth-features">
+            {FEATURES.map(({ icon: Icon, text }) => (
+              <li key={text}>
+                <Icon size={19} aria-hidden />
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <section className="auth-side" aria-labelledby="account-status">
+        <div className="auth-theme">
+          <ThemeButton theme={theme} onToggle={onToggleTheme} />
+        </div>
+        <div className="auth-form">{body}</div>
+      </section>
+    </div>
+  );
+}
+
+/** The signed-in account page. */
+export function AccountPage({
+  session,
+  onSignOut,
+  children,
+}: {
+  session: Session;
+  onSignOut: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <h1 id="page-title" tabIndex={-1}>
+            Your account
+          </h1>
+          <p>Your collection is saved to this account.</p>
+        </div>
+      </div>
       <section className="panel" aria-labelledby="account-status">
         <div className="panel-body">
           <h2 id="account-status">Signed in</h2>
           <p>
             You are signed in as <strong>{session.user.email}</strong>.
           </p>
-          <button type="button" onClick={signOut}>
+          <button type="button" onClick={onSignOut}>
             Sign out
           </button>
         </div>
       </section>
-    );
-  } else {
-    body = (
-      <section className="panel" aria-labelledby="account-status">
-        <div className="panel-body">
-          <h2 id="account-status">Sign in</h2>
-          {google && (
-            <>
-              <button
-                type="button"
-                className="primary"
-                onClick={signInWithGoogle}
-                disabled={status.kind === "google"}
-              >
-                {status.kind === "google"
-                  ? "Opening Google…"
-                  : "Continue with Google"}
-              </button>
-              <p className="muted">Or sign in with your email.</p>
-            </>
-          )}
-          <p>We'll email you a link. No password needed.</p>
-          <form className="stack" onSubmit={signIn}>
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-            />
-            <button
-              type="submit"
-              className={google ? undefined : "primary"}
-              disabled={status.kind === "sending"}
-            >
-              {status.kind === "sending" ? "Sending…" : "Email me a link"}
-            </button>
-          </form>
-          <p role="status">
-            {status.kind === "sent" &&
-              `Check ${status.email} for a sign-in link.`}
-          </p>
-          {status.kind === "error" ? (
-            <p role="alert">{status.message}</p>
-          ) : (
-            status.kind === "idle" &&
-            callbackError && <p role="alert">{callbackError}</p>
-          )}
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <main className="wrap content">
-      <p className="eyebrow">Account</p>
-      <h1 id="page-title" tabIndex={-1}>
-        Your account
-      </h1>
-      {reason && !session && <p>{reason}</p>}
-      {body}
       {children}
-    </main>
+    </div>
   );
 }

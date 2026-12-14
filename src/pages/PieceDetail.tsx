@@ -35,21 +35,21 @@ export function PieceDetail({
   const piece = pieces.pieces?.find((p) => p.id === id);
   if (pieces.pieces === null) {
     return (
-      <main className="wrap content">
+      <div className="page">
         <p role="status">Loading…</p>
-      </main>
+      </div>
     );
   }
   if (!piece) {
     return (
-      <main className="wrap content">
+      <div className="page">
         <h1 id="page-title" tabIndex={-1}>
           Piece not found
         </h1>
         <p>
           It may have been deleted. <a href="#/pieces">Back to your pieces</a>
         </p>
-      </main>
+      </div>
     );
   }
   const v = rates.rates ? valuePiece(piece, rates.rates) : null;
@@ -58,11 +58,11 @@ export function PieceDetail({
     location.hash = "#/pieces";
   }
   return (
-    <main className="wrap content">
+    <div className="page">
       <p className="eyebrow">
         <a href="#/pieces">Pieces</a>
       </p>
-      <div className="title-row">
+      <div className="page-heading">
         <h1 id="page-title" tabIndex={-1}>
           {piece.name}
         </h1>
@@ -218,6 +218,6 @@ export function PieceDetail({
           )}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

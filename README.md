@@ -2,7 +2,7 @@
 
 Zewar is a Silsila Labs app for keeping a detailed record of your gold, silver, platinum and palladium, as jewellery or as coins and bars, and seeing what it is worth today against what you paid. It can also feed a summary into Sifr, the Silsila Labs budget app, so your metals show in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
 
-Zewar needs an account. People sign in by email link or Google, and their pieces and photos are kept in their account in Supabase. Only the landing and account pages work signed out. Pieces left in a browser by the earliest on-device version can be moved into the account from the Account page. The plan is in [docs/plan.md](docs/plan.md).
+Zewar needs an account. People sign in by email link or Google, and their pieces and photos are kept in their account in Supabase. Signed out, every address shows the sign-in screen. Signed in, the app follows Sifr's layout: a sidebar with the account and settings pinned at the bottom on wide screens, and a bottom bar with a More sheet on phones. Pieces left in a browser by the earliest on-device version can be moved into the account from the Account page. The plan is in [docs/plan.md](docs/plan.md).
 
 ## What it does
 

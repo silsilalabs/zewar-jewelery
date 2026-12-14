@@ -191,11 +191,11 @@ export function PieceForm({
 
   if (pieces.pieces === null || (id && !existing && !base)) {
     return (
-      <main className="wrap content">
+      <div className="page">
         <p role="status">
           {pieces.pieces === null ? "Loading…" : "That piece wasn't found."}
         </p>
-      </main>
+      </div>
     );
   }
   if (!base || !draft) return null;
@@ -310,7 +310,7 @@ export function PieceForm({
   }
 
   return (
-    <main className="wrap content">
+    <div className="page">
       <p className="eyebrow">
         <a href={id ? `#/pieces/${id}` : "#/pieces"}>
           {id ? base.name : "Pieces"}
@@ -545,6 +545,6 @@ export function PieceForm({
           <a href={id ? `#/pieces/${id}` : "#/pieces"}>Cancel</a>
         </div>
       </form>
-    </main>
+    </div>
   );
 }

@@ -40,11 +40,14 @@ export function ZakatPage({
     list && rates.rates ? zakatEstimate(list, rates.rates, settings) : null;
 
   return (
-    <main className="wrap content">
-      <p className="eyebrow">Zakat</p>
-      <h1 id="page-title" tabIndex={-1}>
-        Zakat on your gold and silver
-      </h1>
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <h1 id="page-title" tabIndex={-1}>
+            Zakat on your gold and silver
+          </h1>
+        </div>
+      </div>
       <p>
         An estimate of zakat on the gold and silver in {product.name}, at
         today's prices. It is arithmetic, not a religious ruling. Scholars
@@ -187,6 +190,6 @@ export function ZakatPage({
           </section>
         )
       )}
-    </main>
+    </div>
   );
 }
