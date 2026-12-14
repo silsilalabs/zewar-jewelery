@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import {
   METAL_NAMES,
   formatGrams,
@@ -19,11 +20,19 @@ export function PortfolioPage({
 }) {
   const list = pieces.pieces;
   return (
-    <main className="wrap content">
-      <p className="eyebrow">Portfolio</p>
-      <h1 id="page-title" tabIndex={-1}>
-        Your metals
-      </h1>
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <h1 id="page-title" tabIndex={-1}>
+            Your metals
+          </h1>
+          <p>What your collection is worth today against what you paid.</p>
+        </div>
+        <a className="primary" href="#/pieces/new">
+          <Plus size={18} aria-hidden />
+          Add a piece
+        </a>
+      </div>
       {pieces.error && <p role="alert">{pieces.error}</p>}
       {list === null ? (
         <p role="status">Loading your pieces…</p>
@@ -48,7 +57,7 @@ export function PortfolioPage({
         </p>
       )}
       <RatesStrip rates={rates} />
-    </main>
+    </div>
   );
 }
 

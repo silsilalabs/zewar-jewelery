@@ -8,7 +8,8 @@ export type Route =
   | { name: "edit"; id: string }
   | { name: "rates" }
   | { name: "zakat" }
-  | { name: "account" };
+  | { name: "account" }
+  | { name: "settings" };
 
 export function themeFrom(value: unknown, prefersDark: boolean): Theme {
   if (value === "light" || value === "dark") return value;
@@ -25,6 +26,7 @@ export function routeFrom(hash: string): Route {
   if (path === "/rates") return { name: "rates" };
   if (path === "/zakat") return { name: "zakat" };
   if (path === "/account") return { name: "account" };
+  if (path === "/settings") return { name: "settings" };
   const piece = /^\/pieces\/([^/]+)(\/edit)?$/.exec(path);
   if (piece && idPattern.test(piece[1])) {
     return piece[2]
@@ -54,6 +56,8 @@ export function hrefFor(route: Route): string {
       return "#/zakat";
     case "account":
       return "#/account";
+    case "settings":
+      return "#/settings";
   }
 }
 

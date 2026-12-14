@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { formatGrams, isBullion, standardName, valuePiece } from "../metals.ts";
 import type { Piece, Status } from "../metals.ts";
@@ -58,13 +59,16 @@ export function PiecesPage({
   }, [pieces.pieces, rates.rates, query, status, kind, sort]);
 
   return (
-    <main className="wrap content">
-      <p className="eyebrow">Pieces</p>
-      <div className="title-row">
-        <h1 id="page-title" tabIndex={-1}>
-          Your pieces
-        </h1>
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <h1 id="page-title" tabIndex={-1}>
+            Your pieces
+          </h1>
+          <p>Every piece you've added, with its value today.</p>
+        </div>
         <a className="primary" href="#/pieces/new">
+          <Plus size={18} aria-hidden />
           Add a piece
         </a>
       </div>
@@ -170,6 +174,6 @@ export function PiecesPage({
           })}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
