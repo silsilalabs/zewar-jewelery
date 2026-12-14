@@ -25,6 +25,7 @@ test("every route round-trips through its address", () => {
     { name: "piece", id: "abc-123" },
     { name: "edit", id: "abc-123" },
     { name: "rates" },
+    { name: "zakat" },
     { name: "account" },
   ]) {
     assert.deepEqual(routeFrom(hrefFor(route)), route);

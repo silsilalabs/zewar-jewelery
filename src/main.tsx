@@ -12,6 +12,7 @@ import { PieceForm } from "./pages/PieceForm.tsx";
 import { PiecesPage } from "./pages/Pieces.tsx";
 import { PortfolioPage } from "./pages/Portfolio.tsx";
 import { RatesPage } from "./pages/RatesPage.tsx";
+import { ZakatPage } from "./pages/ZakatPage.tsx";
 import "./silsila-tokens.css";
 import "../brand/theme.css";
 import "./styles.css";
@@ -32,6 +33,7 @@ const titles: Record<Route["name"], string> = {
   piece: "Piece",
   edit: "Edit piece",
   rates: "Rates",
+  zakat: "Zakat",
   account: "Account",
 };
 
@@ -43,6 +45,7 @@ const nav: { route: Route; label: string; matches: Route["name"][] }[] = [
     matches: ["pieces", "piece", "new", "edit"],
   },
   { route: { name: "rates" }, label: "Rates", matches: ["rates"] },
+  { route: { name: "zakat" }, label: "Zakat", matches: ["zakat"] },
   { route: { name: "account" }, label: "Account", matches: ["account"] },
 ];
 
@@ -105,6 +108,9 @@ function App() {
       break;
     case "rates":
       page = <RatesPage rates={rates} />;
+      break;
+    case "zakat":
+      page = <ZakatPage pieces={pieces} rates={rates} />;
       break;
     case "account":
       page = (
