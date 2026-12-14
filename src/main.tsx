@@ -9,6 +9,7 @@ import { usePieces } from "./usePieces.ts";
 import { useRates } from "./useRates.ts";
 import { DataPanel } from "./pages/DataPanel.tsx";
 import { MovePanel } from "./pages/MovePanel.tsx";
+import { ConnectedApps } from "./pages/ConnectedApps.tsx";
 import { PieceDetail } from "./pages/PieceDetail.tsx";
 import { PieceForm } from "./pages/PieceForm.tsx";
 import { PiecesPage } from "./pages/Pieces.tsx";
@@ -120,6 +121,7 @@ function App() {
         <Account {...auth}>
           <MovePanel pieces={pieces} />
           <DataPanel pieces={pieces} />
+          <ConnectedApps session={auth.session} />
         </Account>
       );
       break;
