@@ -73,14 +73,47 @@ export function nameFrom(email: string | undefined): string {
   return name || "Your account";
 }
 
-function Avatar({ email, size }: { email: string | undefined; size: number }) {
+/** Who the app is showing: a signed-in account, or the demo collection. */
+export type Who = {
+  name: string;
+  initial: string;
+  /** Under the name in the sidebar. */
+  caption: string;
+  /** Above the name in the phone's More sheet. */
+  status: string;
+  /** Hover text on the avatar. */
+  title: string | undefined;
+  signOutLabel: string;
+};
+
+export function whoFor(email: string | undefined): Who {
+  return {
+    name: nameFrom(email),
+    initial: initialFrom(email),
+    caption: "Account",
+    status: "Signed in",
+    title: email,
+    signOutLabel: "Sign out",
+  };
+}
+
+export const DEMO_WHO: Who = {
+  name: "Demo collection",
+  initial: "D",
+  caption: "Sample pieces",
+  status: "Exploring",
+  title: "Demo collection",
+  signOutLabel: "Leave the demo",
+};
+
+function Avatar({ who, size }: { who: Who; size: number }) {
   return (
     <span
       className="avatar"
       aria-hidden="true"
       style={{ inlineSize: size, blockSize: size }}
     >
-      {initialFrom(email)}
+      {who.initial}
     </span>
   );
 }
@@ -109,11 +142,11 @@ function ThemeButton({
 
 function Sidebar({
   route,
-  email,
+  who,
   onSignOut,
 }: {
   route: Route;
-  email: string | undefined;
+  who: Who;
   onSignOut: () => void;
 }) {
   return (
@@ -157,10 +190,10 @@ function Sidebar({
           href={hrefFor({ name: "account" })}
           aria-current={route.name === "account" ? "page" : undefined}
         >
-          <Avatar email={email} size={34} />
+          <Avatar who={who} size={34} />
           <span className="profile-meta">
-            <b>{nameFrom(email)}</b>
-            <small>Account</small>
+            <b>{who.name}</b>
+            <small>{who.caption}</small>
           </span>
         </a>
         <a
@@ -175,8 +208,8 @@ function Sidebar({
         <button
           type="button"
           className="icon-button"
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label={who.signOutLabel}
+          title={who.signOutLabel}
           onClick={onSignOut}
         >
           <LogOut size={18} aria-hidden />
@@ -188,12 +221,12 @@ function Sidebar({
 
 function Topbar({
   title,
-  email,
+  who,
   theme,
   onToggleTheme,
 }: {
   title: string;
-  email: string | undefined;
+  who: Who;
   theme: Theme;
   onToggleTheme: () => void;
 }) {
@@ -229,9 +262,9 @@ function Topbar({
           className="avatar-link"
           href={hrefFor({ name: "account" })}
           aria-label="Account"
-          title={email}
+          title={who.title}
         >
-          <Avatar email={email} size={32} />
+          <Avatar who={who} size={32} />
         </a>
       </div>
     </header>
@@ -243,13 +276,13 @@ const MORE_ROUTES: Route["name"][] = ["account", "settings"];
 
 function MobileNav({
   route,
-  email,
+  who,
   theme,
   onToggleTheme,
   onSignOut,
 }: {
   route: Route;
-  email: string | undefined;
+  who: Who;
   theme: Theme;
   onToggleTheme: () => void;
   onSignOut: () => void;
@@ -305,10 +338,10 @@ function MobileNav({
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-handle" aria-hidden="true" />
             <div className="sheet-head">
-              <Avatar email={email} size={40} />
+              <Avatar who={who} size={40} />
               <div className="sheet-title">
-                <span className="sidebar-label">Signed in</span>
-                <h3>{nameFrom(email)}</h3>
+                <span className="sidebar-label">{who.status}</span>
+                <h3>{who.name}</h3>
               </div>
               <button
                 type="button"
@@ -356,7 +389,7 @@ function MobileNav({
                 }}
               >
                 <LogOut size={18} aria-hidden />
-                <span>Sign out</span>
+                <span>{who.signOutLabel}</span>
               </button>
             </div>
           </div>
@@ -370,35 +403,41 @@ function MobileNav({
 export function Shell({
   route,
   title,
-  email,
+  who,
   theme,
   onToggleTheme,
   onSignOut,
+  banner,
   children,
 }: {
   route: Route;
   title: string;
-  email: string | undefined;
+  who: Who;
   theme: Theme;
   onToggleTheme: () => void;
   onSignOut: () => void;
+  /** Shown above every page, such as the demo's note. */
+  banner?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="shell">
-      <Sidebar route={route} email={email} onSignOut={onSignOut} />
+      <Sidebar route={route} who={who} onSignOut={onSignOut} />
       <main className="workspace">
         <Topbar
           title={title}
-          email={email}
+          who={who}
           theme={theme}
           onToggleTheme={onToggleTheme}
         />
-        <div className="content">{children}</div>
+        <div className="content">
+          {banner}
+          {children}
+        </div>
       </main>
       <MobileNav
         route={route}
-        email={email}
+        who={who}
         theme={theme}
         onToggleTheme={onToggleTheme}
         onSignOut={onSignOut}

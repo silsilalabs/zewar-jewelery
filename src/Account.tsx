@@ -10,7 +10,7 @@ import {
 import { getSupabase, supabaseConfig } from "./supabase.ts";
 import { product } from "./product.ts";
 import type { ReactNode } from "react";
-import { ChartLine, Gem, HandCoins } from "lucide-react";
+import { ArrowRight, ChartLine, Gem, HandCoins } from "lucide-react";
 import brandIcon from "../brand/logo/zewar.svg";
 import googleMark from "./assets/google.svg";
 import type { Theme } from "./settings.ts";
@@ -197,10 +197,12 @@ export function AuthScreen({
   reason,
   theme,
   onToggleTheme,
+  onDemo,
 }: AuthState & {
   reason?: string;
   theme: Theme;
   onToggleTheme: () => void;
+  onDemo: () => void;
 }) {
   const configured = getSupabase() !== null;
   let body: ReactNode;
@@ -266,7 +268,46 @@ export function AuthScreen({
         <div className="auth-theme">
           <ThemeButton theme={theme} onToggle={onToggleTheme} />
         </div>
-        <div className="auth-form">{body}</div>
+        <div className="auth-form">
+          {body}
+          <div className="divider">
+            <span>or</span>
+          </div>
+          <button type="button" className="demo-button" onClick={onDemo}>
+            Explore the demo <ArrowRight size={16} aria-hidden />
+          </button>
+          <p className="auth-footnote">
+            Sample pieces, nothing saved and no account needed.
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** The account page in the demo: nothing is saved, and signing in starts a real collection. */
+export function DemoAccountPage({ onLeave }: { onLeave: () => void }) {
+  return (
+    <div className="page">
+      <div className="page-heading">
+        <div>
+          <h1 id="page-title" tabIndex={-1}>
+            Demo collection
+          </h1>
+          <p>You're looking at sample pieces. Nothing here is saved.</p>
+        </div>
+      </div>
+      <section className="panel" aria-labelledby="account-status">
+        <div className="panel-body">
+          <h2 id="account-status">Not signed in</h2>
+          <p>
+            Your changes last until you close or reload this page. Sign in to
+            keep a collection of your own in your account.
+          </p>
+          <button type="button" className="primary" onClick={onLeave}>
+            Sign in to save
+          </button>
+        </div>
       </section>
     </div>
   );

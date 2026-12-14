@@ -22,18 +22,24 @@ function loadSettings(): ZakatSettings {
 export function ZakatPage({
   pieces,
   rates,
+  demo = false,
 }: {
   pieces: PiecesState;
   rates: RatesState;
+  /** In the demo, choices start from the defaults and aren't saved. */
+  demo?: boolean;
 }) {
-  const [settings, setSettings] = useState(loadSettings);
+  const [settings, setSettings] = useState(() =>
+    demo ? readZakatSettings(null) : loadSettings(),
+  );
   useEffect(() => {
+    if (demo) return;
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     } catch {
       // Private browsing: the choice lasts until the page closes.
     }
-  }, [settings]);
+  }, [settings, demo]);
 
   const list = pieces.pieces;
   const z =

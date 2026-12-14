@@ -71,9 +71,20 @@ export type RatesState = {
   setManual: (metal: Metal, fineness: number, fils: number | null) => void;
 };
 
-export function useRates(): RatesState {
+const NO_MANUAL: Record<string, number> = {};
+
+/**
+ * Live prices and board rates. In the demo, board rates entered by hand stay in memory
+ * and start empty, so trying them out never changes the real collection's rates.
+ */
+export function useRates(demo = false): RatesState {
   const [spot, setSpot] = useState<Spot | null>(readSpot);
-  const [manual, setManualState] = useState(readManual);
+  const [saved, setSaved] = useState(() => ({
+    demo,
+    manual: demo ? NO_MANUAL : readManual(),
+  }));
+  const manual =
+    saved.demo === demo ? saved.manual : demo ? NO_MANUAL : readManual();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -108,16 +119,22 @@ export function useRates(): RatesState {
   const refresh = useCallback(() => setTick((n) => n + 1), []);
   const setManual = useCallback(
     (metal: Metal, fineness: number, fils: number | null) => {
-      setManualState((previous) => {
-        const next = { ...previous };
+      setSaved((previous) => {
+        const base =
+          previous.demo === demo
+            ? previous.manual
+            : demo
+              ? NO_MANUAL
+              : readManual();
+        const next = { ...base };
         const key = rateKey(metal, fineness);
         if (fils && fils > 0) next[key] = fils;
         else delete next[key];
-        writeJson(MANUAL_KEY, next);
-        return next;
+        if (!demo) writeJson(MANUAL_KEY, next);
+        return { demo, manual: next };
       });
     },
-    [],
+    [demo],
   );
 
   const hasManual = Object.keys(manual).length > 0;
