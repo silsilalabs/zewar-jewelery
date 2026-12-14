@@ -1,7 +1,15 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AccountPage, AuthScreen, signOut, useSession } from "./Account.tsx";
-import { Shell } from "./Shell.tsx";
+import {
+  AccountPage,
+  AuthScreen,
+  DemoAccountPage,
+  signOut,
+  useSession,
+} from "./Account.tsx";
+import { DEMO_WHO, Shell, whoFor } from "./Shell.tsx";
+import { createDemoStore } from "./demoStore.ts";
+import type { PieceStore } from "./store.ts";
 import { product } from "./product.ts";
 import { hrefFor, oppositeTheme, routeFrom, themeFrom } from "./settings.ts";
 import type { Route } from "./settings.ts";
@@ -21,6 +29,26 @@ import { ZakatPage } from "./pages/ZakatPage.tsx";
 import "./silsila-tokens.css";
 import "../brand/theme.css";
 import "./styles.css";
+
+// The demo lasts for this tab: a reload starts the sample collection afresh.
+const DEMO_KEY = `${product.storagePrefix}-demo`;
+
+function demoWasOn(): boolean {
+  try {
+    return sessionStorage.getItem(DEMO_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberDemo(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(DEMO_KEY, "1");
+    else sessionStorage.removeItem(DEMO_KEY);
+  } catch {
+    // The demo still works for this page without storage.
+  }
+}
 
 function readSavedTheme(): string | null {
   try {
@@ -48,7 +76,15 @@ function App() {
   const previousRoute = useRef(hrefFor(route));
   const auth = useSession();
   const choice = useAccountStore(auth.session);
-  const pieces = usePieces(choice.store, choice.where);
+  const [demoStore, setDemoStore] = useState<PieceStore | null>(() =>
+    demoWasOn() ? createDemoStore() : null,
+  );
+  // A real session always wins over the demo.
+  const demo = auth.session ? null : demoStore;
+  const pieces = usePieces(
+    demo ?? choice.store,
+    demo ? "device" : choice.where,
+  );
   const rates = useRates();
   const [theme, setTheme] = useState(() =>
     themeFrom(
@@ -83,9 +119,25 @@ function App() {
     }
   }, [theme]);
   const toggleTheme = () => setTheme(oppositeTheme(theme));
+  useEffect(() => {
+    if (auth.session && demoStore) {
+      setDemoStore(null);
+      rememberDemo(false);
+    }
+  }, [auth.session, demoStore]);
+  function startDemo() {
+    setDemoStore(createDemoStore());
+    rememberDemo(true);
+    location.hash = hrefFor({ name: "portfolio" });
+  }
+  function leaveDemo() {
+    setDemoStore(null);
+    rememberDemo(false);
+    location.hash = hrefFor({ name: "landing" });
+  }
 
-  // Signed out, every address shows the sign-in screen.
-  if (!auth.session) {
+  // Signed out and not in the demo, every address shows the sign-in screen.
+  if (!auth.session && !demo) {
     const reason =
       route.name === "landing" || route.name === "account"
         ? undefined
@@ -96,11 +148,12 @@ function App() {
         reason={reason}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onDemo={startDemo}
       />
     );
   }
 
-  const session = auth.session;
+  const session = auth.session ?? null;
   let page;
   switch (route.name) {
     case "pieces":
@@ -122,7 +175,9 @@ function App() {
       page = <ZakatPage pieces={pieces} rates={rates} />;
       break;
     case "account":
-      page = (
+      page = !session ? (
+        <DemoAccountPage onLeave={leaveDemo} />
+      ) : (
         <AccountPage session={session} onSignOut={signOut}>
           {/* These read and write the account, so they wait for a ready store. */}
           {choice.store && (
@@ -137,7 +192,7 @@ function App() {
     case "settings":
       page = (
         <SettingsPage theme={theme} onTheme={setTheme}>
-          {choice.store && <DataPanel pieces={pieces} />}
+          {(demo ?? choice.store) && <DataPanel pieces={pieces} />}
         </SettingsPage>
       );
       break;
@@ -160,10 +215,22 @@ function App() {
       <Shell
         route={route}
         title={titles[route.name] || titles.portfolio}
-        email={session.user.email}
+        who={session ? whoFor(session.user.email) : DEMO_WHO}
         theme={theme}
         onToggleTheme={toggleTheme}
-        onSignOut={signOut}
+        onSignOut={session ? signOut : leaveDemo}
+        banner={
+          session ? undefined : (
+            <div className="demo-banner" role="note">
+              <p>
+                You're exploring sample pieces. Changes last until you leave.
+              </p>
+              <button type="button" onClick={leaveDemo}>
+                Sign in to save
+              </button>
+            </div>
+          )
+        }
       >
         {page}
       </Shell>
