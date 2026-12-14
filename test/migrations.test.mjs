@@ -464,6 +464,27 @@ test("the summary holds only totals for owned pieces, by metal and purity", asyn
   assert.equal(Number(rows[0].price_paid), 600000);
 });
 
+test("a piece kept out of Sifr isn't in the totals Sifr gets", async () => {
+  const db = await database();
+  await as(db, ALICE, insertPiece, ["Ring"]);
+  await as(
+    db,
+    ALICE,
+    `insert into public.zewar_pieces (name, fineness, weight_mg, price_paid, include_in_sifr)
+      values ('Heirloom ring', 916, 7000, 200000, false)`,
+  );
+  await exchange(db, await newCode(db, ALICE));
+  const { rows } = await asServer(
+    db,
+    "select * from public.zewar_link_holdings($1)",
+    [TOKEN_HASH],
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].piece_count, 1);
+  assert.equal(Number(rows[0].weight_mg), 10000);
+  assert.equal(Number(rows[0].price_paid), 300000);
+});
+
 test("Sifr's holdings are added once each, and the answer lists them", async () => {
   const db = await database();
   await exchange(db, await newCode(db, ALICE));

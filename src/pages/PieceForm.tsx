@@ -36,6 +36,7 @@ type Draft = {
   mint: string;
   serial: string;
   heldAsSavings: boolean;
+  includeInSifr: boolean;
   condition: Condition;
   status: Status;
   soldDate: string;
@@ -64,6 +65,7 @@ function draftFrom(piece: Piece): Draft {
     mint: piece.mint,
     serial: piece.serial,
     heldAsSavings: piece.heldAsSavings,
+    includeInSifr: piece.includeInSifr,
     condition: piece.condition,
     status: piece.status,
     soldDate: piece.soldDate ?? "",
@@ -121,6 +123,7 @@ function pieceFrom(
     mint: bullion ? d.mint.trim().slice(0, 120) : "",
     serial: bullion ? d.serial.trim().slice(0, 60) : "",
     heldAsSavings: !bullion && d.heldAsSavings,
+    includeInSifr: d.includeInSifr,
     condition: d.condition,
     status: d.status,
     soldDate: d.status === "sold" ? d.soldDate || null : null,
@@ -469,6 +472,21 @@ export function PieceForm({
                 )}
               </>
             )}
+            <div className="field">
+              <label className="choice">
+                <input
+                  id="f-includeInSifr"
+                  type="checkbox"
+                  checked={draft.includeInSifr}
+                  onChange={(e) => set("includeInSifr", e.target.checked)}
+                />
+                Count in Sifr's Net Worth
+              </label>
+              <span className="hint">
+                When Sifr is connected, it adds this piece to the total it
+                shows. Turn off to keep it in this portfolio only.
+              </span>
+            </div>
             {field(
               "tags",
               "Tags",

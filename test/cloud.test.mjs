@@ -38,6 +38,16 @@ test("a piece survives the trip to a row and back", () => {
   assert.deepEqual(back.tags, ["gift"]);
 });
 
+test("a piece kept out of Sifr stays out after the trip to a row and back", () => {
+  const row = pieceToRow(piece({ includeInSifr: false }));
+  assert.equal(row.include_in_sifr, false);
+  assert.equal(rowToPiece(row, []).includeInSifr, false);
+  // Rows saved before the switch existed count in Sifr.
+  const { include_in_sifr, ...older } = pieceToRow(piece());
+  assert.equal(include_in_sifr, true);
+  assert.equal(rowToPiece(older, []).includeInSifr, true);
+});
+
 test("values the database would refuse are dropped or trimmed before writing", () => {
   const row = pieceToRow(
     piece({

@@ -162,6 +162,12 @@ export function PieceDetail({
                 <dd>Savings, not worn</dd>
               </>
             )}
+            {!piece.includeInSifr && (
+              <>
+                <dt>Sifr</dt>
+                <dd>Not counted in Sifr's Net Worth</dd>
+              </>
+            )}
             {piece.grossWeightMg !== null && (
               <>
                 <dt>Total weight</dt>

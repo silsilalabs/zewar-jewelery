@@ -8,3 +8,4 @@ dist/
 *.keystore
 .idea/
 .DS_Store
+*.tsbuildinfo
