@@ -1,6 +1,13 @@
 // Piece labels, defaults and checks. Pure, so tests and imports can share them.
-import { isKarat } from "./gold.ts";
-import type { Condition, Piece, PieceType, Status } from "./gold.ts";
+import {
+  KARAT_FINENESS,
+  METAL_NAMES,
+  STANDARDS,
+  isMetal,
+  isStandard,
+  purityLabel,
+} from "./metals.ts";
+import type { Condition, Metal, Piece, PieceType, Status } from "./metals.ts";
 
 export const PIECE_TYPES: Record<PieceType, string> = {
   ring: "Ring",
@@ -40,14 +47,17 @@ export function blankPiece(now: Date): Piece {
     id: newId(),
     name: "",
     type: "ring",
-    karat: 22,
-    goldWeightMg: 0,
+    metal: "gold",
+    fineness: 916,
+    weightMg: 0,
     grossWeightMg: null,
     purchaseDate: null,
     purchasedFrom: "",
     pricePaid: 0,
     makingCharges: null,
     stonesValue: null,
+    mint: "",
+    serial: "",
     condition: "good",
     status: "owned",
     soldDate: null,
@@ -86,16 +96,35 @@ function oneOf<T extends string>(
     : fallback;
 }
 
+/** The usual purity for a metal and kind: 22K for gold jewellery, 999 fine for coins, bars and other metals. */
+export function defaultFineness(metal: Metal, type: PieceType): number {
+  if (metal === "gold" && type !== "coin" && type !== "bar") return 916;
+  if (metal === "silver" && type !== "coin" && type !== "bar") return 925;
+  return STANDARDS[metal][0].fineness;
+}
+
 /**
  * Checks a stored or imported piece and fills safe defaults. Returns null when it
- * lacks what a valuation needs: an id, a known karat and a positive gold weight.
+ * lacks what a valuation needs: an id, a known metal and purity, and a positive weight.
+ * Records from the first version (gold only, with a karat and goldWeightMg) are read too.
  */
 export function normalizePiece(raw: unknown): Piece | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const id = text(r.id, 64);
-  const goldWeightMg = whole(r.goldWeightMg);
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !isKarat(r.karat) || !goldWeightMg)
+  const metal: Metal | null =
+    r.metal === undefined ? "gold" : isMetal(r.metal) ? r.metal : null;
+  const fineness =
+    r.fineness === undefined && typeof r.karat === "number"
+      ? KARAT_FINENESS[r.karat]
+      : r.fineness;
+  const weightMg = whole(r.weightMg ?? r.goldWeightMg);
+  if (
+    !/^[A-Za-z0-9_-]{1,64}$/.test(id) ||
+    !metal ||
+    !isStandard(metal, fineness) ||
+    !weightMg
+  )
     return null;
   const stamp =
     typeof r.created === "string" ? r.created : new Date(0).toISOString();
@@ -103,14 +132,17 @@ export function normalizePiece(raw: unknown): Piece | null {
     id,
     name: text(r.name, 120),
     type: oneOf(r.type, PIECE_TYPES, "other"),
-    karat: r.karat,
-    goldWeightMg,
+    metal,
+    fineness: fineness as number,
+    weightMg,
     grossWeightMg: whole(r.grossWeightMg),
     purchaseDate: day(r.purchaseDate),
     purchasedFrom: text(r.purchasedFrom, 120),
     pricePaid: whole(r.pricePaid) ?? 0,
     makingCharges: whole(r.makingCharges),
     stonesValue: whole(r.stonesValue),
+    mint: text(r.mint, 120),
+    serial: text(r.serial, 60),
     condition: oneOf(r.condition, CONDITIONS, "good"),
     status: oneOf(r.status, STATUSES, "owned"),
     soldDate: day(r.soldDate),
@@ -138,18 +170,19 @@ export function pieceProblems(
 ): Partial<Record<keyof Piece, string>> {
   const problems: Partial<Record<keyof Piece, string>> = {};
   if (!piece.name.trim()) problems.name = "Give the piece a name.";
-  if (piece.goldWeightMg <= 0)
-    problems.goldWeightMg = "Enter the gold weight in grams.";
-  if (
-    piece.grossWeightMg !== null &&
-    piece.grossWeightMg < piece.goldWeightMg
-  ) {
-    problems.grossWeightMg =
-      "The total weight can't be less than the gold weight.";
+  const metal = METAL_NAMES[piece.metal].toLowerCase();
+  if (piece.weightMg <= 0)
+    problems.weightMg = `Enter the ${metal} weight in grams.`;
+  if (!isStandard(piece.metal, piece.fineness))
+    problems.fineness = `Pick a purity for ${metal}.`;
+  if (piece.grossWeightMg !== null && piece.grossWeightMg < piece.weightMg) {
+    problems.grossWeightMg = `The total weight can't be less than the ${metal} weight.`;
   }
   if (piece.makingCharges !== null && piece.makingCharges > piece.pricePaid) {
     problems.makingCharges =
-      "Making charges can't be more than the price paid.";
+      piece.type === "coin" || piece.type === "bar"
+        ? "The premium can't be more than the price paid."
+        : "Making charges can't be more than the price paid.";
   }
   if (piece.status === "sold" && piece.soldPrice === null) {
     problems.soldPrice = "Enter what it sold for.";
@@ -166,6 +199,9 @@ export function pieceProblems(
 
 export type PieceSort = "newest" | "value" | "gain" | "weight" | "name";
 
+/** Jewellery, or coins and bars. */
+export type Kind = "all" | "jewellery" | "bullion";
+
 export function matchesQuery(piece: Piece, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -173,7 +209,11 @@ export function matchesQuery(piece: Piece, query: string): boolean {
     piece.name,
     piece.purchasedFrom,
     PIECE_TYPES[piece.type],
-    `${piece.karat}k`,
+    METAL_NAMES[piece.metal],
+    purityLabel(piece.metal, piece.fineness),
+    String(piece.fineness),
+    piece.mint,
+    piece.serial,
     ...piece.tags,
   ]
     .join(" ")

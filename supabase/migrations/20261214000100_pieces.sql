@@ -1,5 +1,18 @@
 -- Zewar stage 2: pieces, photos and jeweller rates, each row owned by one person.
 -- Money is whole fils and weight whole milligrams, as in the app.
+-- Purity is fineness in parts per thousand (22K gold is 916, sterling silver 925).
+
+-- The purities Zewar knows for each metal. Keep in step with STANDARDS in src/metals.ts.
+create function public.zewar_is_purity(metal text, fineness smallint) returns boolean
+language sql immutable set search_path = '' as $$
+  select case metal
+    when 'gold' then fineness in (999, 916, 875, 750, 585, 375)
+    when 'silver' then fineness in (999, 958, 925, 900, 800)
+    when 'platinum' then fineness in (999, 950, 900, 850)
+    when 'palladium' then fineness in (999, 950, 500)
+    else false
+  end;
+$$;
 
 create table public.zewar_pieces (
   id uuid primary key default gen_random_uuid(),
@@ -8,14 +21,18 @@ create table public.zewar_pieces (
   type text not null default 'other' check (
     type in ('ring', 'necklace', 'chain', 'bangle', 'bracelet', 'earrings', 'pendant', 'set', 'coin', 'bar', 'other')
   ),
-  karat smallint not null check (karat in (24, 22, 21, 18, 14, 9)),
-  gold_weight_mg bigint not null check (gold_weight_mg > 0),
-  gross_weight_mg bigint check (gross_weight_mg is null or gross_weight_mg >= gold_weight_mg),
+  metal text not null default 'gold',
+  fineness smallint not null,
+  weight_mg bigint not null check (weight_mg > 0),
+  gross_weight_mg bigint check (gross_weight_mg is null or gross_weight_mg >= weight_mg),
   purchase_date date,
   purchased_from text not null default '' check (char_length(purchased_from) <= 120),
   price_paid bigint not null default 0 check (price_paid >= 0),
   making_charges bigint check (making_charges is null or making_charges between 0 and price_paid),
   stones_value bigint check (stones_value is null or stones_value >= 0),
+  -- Coins and bars: who struck or poured it, and its serial number.
+  mint text not null default '' check (char_length(mint) <= 120),
+  serial text not null default '' check (char_length(serial) <= 60),
   condition text not null default 'good' check (condition in ('new', 'excellent', 'good', 'worn', 'damaged')),
   status text not null default 'owned' check (status in ('owned', 'sold', 'gifted')),
   sold_date date,
@@ -24,6 +41,7 @@ create table public.zewar_pieces (
   tags text[] not null default '{}' check (cardinality(tags) <= 20),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint zewar_pieces_purity check (public.zewar_is_purity(metal, fineness)),
   constraint zewar_pieces_sold_fields check (
     (status = 'sold' and sold_price is not null)
     or (status <> 'sold' and sold_price is null and sold_date is null)
@@ -54,10 +72,12 @@ create index zewar_piece_photos_piece_id_idx on public.zewar_piece_photos (piece
 
 create table public.zewar_board_rates (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  karat smallint not null check (karat in (24, 22, 21, 18, 14, 9)),
+  metal text not null,
+  fineness smallint not null,
   fils_per_gram bigint not null check (fils_per_gram > 0),
   updated_at timestamptz not null default now(),
-  primary key (user_id, karat)
+  primary key (user_id, metal, fineness),
+  constraint zewar_board_rates_purity check (public.zewar_is_purity(metal, fineness))
 );
 
 -- Keeps updated_at honest whatever the client sends.

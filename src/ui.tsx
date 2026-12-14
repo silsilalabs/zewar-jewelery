@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatMoney, formatPercent } from "./gold.ts";
+import { formatMoney, formatPercent } from "./metals.ts";
 import type { PieceStore } from "./store.ts";
 
 export function Money({ fils }: { fils: number }) {

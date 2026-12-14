@@ -1,8 +1,14 @@
 import { useMemo, useState } from "react";
-import { formatGrams, valuePiece } from "../gold.ts";
-import type { Piece, Status } from "../gold.ts";
+import { formatGrams, isBullion, standardName, valuePiece } from "../metals.ts";
+import type { Piece, Status } from "../metals.ts";
 import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
-import type { PieceSort } from "../pieces.ts";
+import type { Kind, PieceSort } from "../pieces.ts";
+
+const KINDS: Record<Kind, string> = {
+  all: "Everything",
+  jewellery: "Jewellery",
+  bullion: "Coins and bars",
+};
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
 import { Gain, Money, Photo } from "../ui.tsx";
@@ -23,16 +29,20 @@ export function PiecesPage({
   rates: RatesState;
 }) {
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<Kind>("all");
   const [status, setStatus] = useState<Status>("owned");
   const [sort, setSort] = useState<PieceSort>("newest");
   const shown = useMemo(() => {
     const list = (pieces.pieces ?? []).filter(
-      (p) => p.status === status && matchesQuery(p, query),
+      (p) =>
+        p.status === status &&
+        (kind === "all" || (kind === "bullion") === isBullion(p)) &&
+        matchesQuery(p, query),
     );
     const r = rates.rates;
     const key = (p: Piece): number | string => {
       if (sort === "name") return p.name.toLowerCase();
-      if (sort === "weight") return -p.goldWeightMg;
+      if (sort === "weight") return -p.weightMg;
       if (sort === "newest")
         return -(Date.parse(p.purchaseDate ?? p.created) || 0);
       if (!r) return 0;
@@ -45,7 +55,7 @@ export function PiecesPage({
       const kb = key(b);
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
-  }, [pieces.pieces, rates.rates, query, status, sort]);
+  }, [pieces.pieces, rates.rates, query, status, kind, sort]);
 
   return (
     <main className="wrap content">
@@ -65,7 +75,7 @@ export function PiecesPage({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, shop, karat or tag"
+            placeholder="Name, shop, metal, karat or tag"
           />
         </label>
         <div className="segmented" role="group" aria-label="Show">
@@ -81,6 +91,19 @@ export function PiecesPage({
             </button>
           ))}
         </div>
+        <label className="field">
+          <span>Kind</span>
+          <select
+            value={kind}
+            onChange={(e) => setKind(e.target.value as Kind)}
+          >
+            {(Object.keys(KINDS) as Kind[]).map((k) => (
+              <option key={k} value={k}>
+                {KINDS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field">
           <span>Sort</span>
           <select
@@ -101,7 +124,11 @@ export function PiecesPage({
         <p className="muted">
           {query
             ? "No pieces match that search."
-            : `No ${STATUSES[status].toLowerCase()} pieces.`}
+            : kind === "bullion"
+              ? `No ${STATUSES[status].toLowerCase()} coins or bars.`
+              : kind === "jewellery"
+                ? `No ${STATUSES[status].toLowerCase()} jewellery.`
+                : `No ${STATUSES[status].toLowerCase()} pieces.`}
         </p>
       ) : (
         <ul className="piece-list">
@@ -120,8 +147,9 @@ export function PiecesPage({
                     <span className="piece-main">
                       <span className="piece-name">{piece.name}</span>
                       <span className="small muted">
-                        {PIECE_TYPES[piece.type]} · {piece.karat}K ·{" "}
-                        {formatGrams(piece.goldWeightMg)}
+                        {PIECE_TYPES[piece.type]} ·{" "}
+                        {standardName(piece.metal, piece.fineness)} ·{" "}
+                        {formatGrams(piece.weightMg)}
                       </span>
                     </span>
                     {v && piece.status === "owned" && (
@@ -132,7 +160,7 @@ export function PiecesPage({
                     )}
                     {!v && rates.rates && piece.status === "owned" && (
                       <span className="piece-value small muted">
-                        No {piece.karat}K rate yet
+                        No {standardName(piece.metal, piece.fineness)} rate yet
                       </span>
                     )}
                   </span>

@@ -528,3 +528,12 @@ thead th {
 .notes {
   white-space: pre-wrap;
 }
+.rate-metal-name {
+  margin: 0 0 0.5rem;
+  font-size: var(--sl-text-md);
+}
+.table-group th,
+.table-group td {
+  font-weight: 700;
+  border-block-start: 1px solid var(--sl-line);
+}

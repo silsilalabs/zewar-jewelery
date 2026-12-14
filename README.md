@@ -1,14 +1,15 @@
 # Zewar
 
-Zewar is a Silsila Labs app for keeping a detailed record of your gold and jewellery and seeing what it is worth today against what you paid. It can also feed a summary into Sifr, the Silsila Labs budget app, so your gold shows in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
+Zewar is a Silsila Labs app for keeping a detailed record of your gold, silver, platinum and palladium, as jewellery or as coins and bars, and seeing what it is worth today against what you paid. It can also feed a summary into Sifr, the Silsila Labs budget app, so your metals show in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
 
 This first version runs entirely in the browser. Pieces and photos are kept on the device (IndexedDB); there is no account or server yet. The Supabase plan is in [docs/plan.md](docs/plan.md).
 
 ## What it does
 
-- **Pieces:** name, type, karat (24K, 22K, 21K, 18K, 14K, 9K), gold weight and total weight, purchase date and shop, total paid, making charges, an estimate for stones, condition, status (owned, sold, given away), tags, notes and up to 12 photos.
-- **Portfolio:** what everything is worth today, what you paid, the gain or loss, grams of fine gold, a breakdown by karat, sold pieces against their cost, and the fine-gold price at which your collection covers what you paid.
-- **Rates:** the live gold price in AED per gram for each karat. You can enter the rate your jeweller quotes for any karat and Zewar uses it in place of spot.
+- **Pieces:** name, type, metal (gold, silver, platinum, palladium), purity (gold by karat, the others by fineness such as 925 sterling or 950 platinum), metal weight and total weight, purchase date and shop, total paid, making charges, an estimate for stones, condition, status (owned, sold, given away), tags, notes and up to 12 photos.
+- **Coins and bars:** a coin or bar is a piece too, with its mint or brand and serial number. The premium over metal value takes the place of making charges.
+- **Portfolio:** what everything is worth today, what you paid, the gain or loss, a breakdown by metal and purity, sold pieces against their cost, and, when you hold one metal, the fine-metal price at which your collection covers what you paid.
+- **Rates:** the live price in AED per gram for each metal and purity. You can enter the rate your jeweller quotes for any of them and Zewar uses it in place of the live price.
 - **Your records:** download a JSON copy of every piece (without photos) and add pieces back from one.
 
 ## Run it
@@ -24,9 +25,9 @@ Open the address Vite prints and go to **Portfolio**. `npm run check` runs forma
 
 ## How values are worked out
 
-- The live price comes from [xaus.com](https://xaus.com/api): free, no key, and callable from the browser. It is the mid-market spot price of fine gold in AED per gram, fetched at most every 15 minutes and kept on the device so the app still shows the last known price offline. If the feed returns only US dollars, Zewar converts at the dirham peg (3.6725).
-- A karat's rate is spot times its purity: 24K 0.999, 22K 0.916, 21K 0.875, 18K 0.750, 14K 0.585, 9K 0.375. A rate you enter for a karat replaces this.
-- A piece's value is its gold weight times its karat's rate, plus your stones estimate. Gain is value minus everything paid, so making charges and VAT count against it, as they do when you sell.
+- Live prices come from [xaus.com](https://xaus.com/api): free, no key, and callable from the browser. Gold is the mid-market spot price in AED per gram. Silver comes in the same reply in US dollars per ounce. Platinum and palladium are the last daily close in US dollars per ounce. Dollar prices convert at the dirham peg (3.6725) and 31.1035 grams to the troy ounce. Prices are fetched at most every 15 minutes and kept on the device so the app still shows the last known prices offline.
+- A purity's rate is the fine-metal price times its fineness: 22K gold is 0.916, sterling silver 0.925, and so on. A rate you enter replaces this.
+- A piece's value is its metal weight times its purity's rate, plus your stones estimate. Gain is value minus everything paid, so making charges and VAT count against it, as they do when you sell.
 - Money is stored in fils and weights in milligrams, both whole numbers, the same as Sifr.
 
 Spot is not what a shop pays you. Jewellers in Dubai buy back a little under their board rate, and don't refund making charges. Use your jeweller's rates on the Rates page for a selling estimate.
@@ -34,8 +35,8 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 ## Project layout
 
 - `brand/brand.config.json` and `brand/theme.css`: Zewar's name and colours. Change these, not the code.
-- `src/gold.ts`: karats, purity, valuation and the portfolio totals. Pure, tested in `test/gold.test.mjs`.
-- `src/prices.ts`: reads the live price. Tested in `test/prices.test.mjs`.
+- `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
+- `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
 - `src/pieces.ts`, `src/store.ts`: piece checks and the on-device store.
 - `src/pages/`: the screens.
 - `src/silsila-tokens.css`: generated snapshot of the shared Silsila UI tokens. Don't edit by hand; see `npm run sync:ui`.

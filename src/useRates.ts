@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { isKarat } from "./gold.ts";
-import type { Karat, Rates } from "./gold.ts";
-import { fetchSpot, isFresh } from "./prices.ts";
+import { KARAT_FINENESS, METALS, isStandard, rateKey } from "./metals.ts";
+import type { Metal, Rates } from "./metals.ts";
+import { fetchSpot, isFresh, mergeSpot } from "./prices.ts";
 import type { Spot } from "./prices.ts";
 import { product } from "./product.ts";
 
@@ -27,21 +27,34 @@ function writeJson(key: string, value: unknown) {
 
 function readSpot(): Spot | null {
   const value = readJson(SPOT_KEY) as Spot | null;
+  // The first version saved a single gold number here; that shape is dropped and refetched.
   return value &&
-    typeof value.filsPerFineGram === "number" &&
+    value.filsPerFineGram &&
+    typeof value.filsPerFineGram === "object" &&
+    typeof value.filsPerFineGram.gold === "number" &&
     typeof value.fetchedAt === "string"
     ? value
     : null;
 }
 
-function readManual(): Partial<Record<Karat, number>> {
+/** Reads saved board rates, keyed metal-fineness. Keys from the first version were gold karats. */
+function readManual(): Record<string, number> {
   const value = readJson(MANUAL_KEY);
-  const manual: Partial<Record<Karat, number>> = {};
+  const manual: Record<string, number> = {};
   if (value && typeof value === "object") {
     for (const [key, fils] of Object.entries(value)) {
-      const karat = Number(key);
-      if (isKarat(karat) && typeof fils === "number" && fils > 0)
-        manual[karat] = Math.round(fils);
+      if (typeof fils !== "number" || fils <= 0) continue;
+      const karat = KARAT_FINENESS[Number(key)];
+      if (karat) {
+        manual[rateKey("gold", karat)] = Math.round(fils);
+        continue;
+      }
+      const [metal, fineness] = key.split("-");
+      if (
+        METALS.includes(metal as Metal) &&
+        isStandard(metal as Metal, Number(fineness))
+      )
+        manual[key] = Math.round(fils);
     }
   }
   return manual;
@@ -51,11 +64,11 @@ export type RatesState = {
   spot: Spot | null;
   /** Null until a price is known, from the live feed or the last saved one. */
   rates: Rates | null;
-  manual: Partial<Record<Karat, number>>;
+  manual: Record<string, number>;
   loading: boolean;
   error: string | null;
   refresh: () => void;
-  setManual: (karat: Karat, fils: number | null) => void;
+  setManual: (metal: Metal, fineness: number, fils: number | null) => void;
 };
 
 export function useRates(): RatesState {
@@ -71,7 +84,8 @@ export function useRates(): RatesState {
     setLoading(true);
     setError(null);
     fetchSpot(controller.signal)
-      .then((next) => {
+      .then((fetched) => {
+        const next = mergeSpot(readSpot(), fetched);
         setSpot(next);
         writeJson(SPOT_KEY, next);
       })
@@ -92,20 +106,22 @@ export function useRates(): RatesState {
   }, [tick]);
 
   const refresh = useCallback(() => setTick((n) => n + 1), []);
-  const setManual = useCallback((karat: Karat, fils: number | null) => {
-    setManualState((previous) => {
-      const next = { ...previous };
-      if (fils && fils > 0) next[karat] = fils;
-      else delete next[karat];
-      writeJson(MANUAL_KEY, next);
-      return next;
-    });
-  }, []);
+  const setManual = useCallback(
+    (metal: Metal, fineness: number, fils: number | null) => {
+      setManualState((previous) => {
+        const next = { ...previous };
+        const key = rateKey(metal, fineness);
+        if (fils && fils > 0) next[key] = fils;
+        else delete next[key];
+        writeJson(MANUAL_KEY, next);
+        return next;
+      });
+    },
+    [],
+  );
 
   const hasManual = Object.keys(manual).length > 0;
   const rates: Rates | null =
-    spot || hasManual
-      ? { spotFilsPerFineGram: spot?.filsPerFineGram ?? null, manual }
-      : null;
+    spot || hasManual ? { spot: spot?.filsPerFineGram ?? {}, manual } : null;
   return { spot, rates, manual, loading, error, refresh, setManual };
 }

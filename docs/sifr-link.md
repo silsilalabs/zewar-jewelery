@@ -1,17 +1,17 @@
 # Zewar and Sifr
 
-Sifr values gold on its own. Zewar is an optional add-on for people who want the detail.
+Sifr values gold, silver, platinum and palladium on its own. Zewar is an optional add-on for people who want the detail.
 
-1. **Gold in Sifr, no Zewar needed:** a gold holding in Sifr has a name, karat, grams and, if you like, what you paid. Sifr shows what it's worth today in AED and the gain or loss, and it counts toward net worth.
-2. **Connect Zewar (optional):** in Sifr's settings. Linked Zewar gold shows in Sifr as read-only totals; editing happens in Zewar.
-3. **Move into Zewar (optional):** after linking, Sifr offers to move its own gold holdings into Zewar, so nothing is counted twice.
-4. **One gold price:** both apps use the same price source and the same gold arithmetic, so a gram of 22K is worth the same in both.
+1. **Metals in Sifr, no Zewar needed:** a metal holding in Sifr has a name, metal, purity (karat for gold), grams and, if you like, what you paid. Sifr shows what it's worth today in AED and the gain or loss, and it counts toward net worth.
+2. **Connect Zewar (optional):** in Sifr's settings. Linked Zewar holdings show in Sifr as read-only totals; editing happens in Zewar.
+3. **Move into Zewar (optional):** after linking, Sifr offers to move its own metal holdings into Zewar, so nothing is counted twice.
+4. **One price source:** both apps use the same prices and the same arithmetic, so a gram of 22K gold or sterling silver is worth the same in both.
 
 Everything appears under Sifr's existing **Gold & Precious Metals** net worth category (`qadr_net_worth_items.category = 'gold'`). Nothing in this document is built in Sifr yet; it's the proposal for review.
 
-## 1. Gold holdings in Sifr
+## 1. Metal holdings in Sifr
 
-Today a Sifr gold asset holds a hand-entered value. The change lets it hold karat, weight and what was paid instead, and Sifr works out the value.
+Today a Sifr gold asset holds a hand-entered value. The change lets it hold metal, purity, weight and what was paid instead, and Sifr works out the value.
 
 ### Sifr schema change (proposed, not applied)
 
@@ -19,15 +19,19 @@ Today a Sifr gold asset holds a hand-entered value. The change lets it hold kara
 alter table public.qadr_net_worth_items
   add column gold_weight_mg bigint
     check (gold_weight_mg is null or gold_weight_mg > 0),
-  add column gold_karat smallint
-    check (gold_karat is null or gold_karat in (24, 22, 21, 18, 14, 9)),
+  add column gold_metal text
+    check (gold_metal is null or gold_metal in ('gold', 'silver', 'platinum', 'palladium')),
+  -- fineness in parts per thousand: 22K gold is 916, sterling silver 925
+  add column gold_fineness smallint
+    check (gold_fineness is null or gold_fineness between 1 and 999),
   add column gold_cost_fils bigint
     check (gold_cost_fils is null or gold_cost_fils >= 0),
   add column value_source text not null default 'manual'
     check (value_source in ('manual', 'gold_rate', 'zewar')),
   add constraint qadr_net_worth_items_gold_rate_fields check (
     value_source <> 'gold_rate'
-    or (category = 'gold' and gold_weight_mg is not null and gold_karat is not null)
+    or (category = 'gold' and gold_weight_mg is not null
+        and gold_metal is not null and gold_fineness is not null)
   );
 ```
 
@@ -35,15 +39,15 @@ Existing rows default to `manual`, so nothing about current assets changes.
 
 ### Sifr app change (proposed)
 
-- In the asset editor, when the category is Gold, offer **Value from weight**: name, karat, grams and an optional amount paid. The value field then shows today's value and can't be typed in. With an amount paid, the item also shows the gain or loss.
+- In the asset editor, when the category is Gold, offer **Value from weight**: name, metal, purity, grams and an optional amount paid. The value field then shows today's value and can't be typed in. With an amount paid, the item also shows the gain or loss.
 - A person can still type a value by hand, as today, if they don't know the weight.
-- On opening net worth, Sifr fetches the gold price, sets `current_value` for each `gold_rate` item, and adds a snapshot at most once a day so the net worth chart moves with the gold price.
+- On opening net worth, Sifr fetches the metal prices, sets `current_value` for each `gold_rate` item, and adds a snapshot at most once a day so the net worth chart moves with metal prices.
 - If the price can't be fetched, the last value stays and the item says when it was last priced.
 
-### One gold price for both apps
+### One price source for both apps
 
-- Both apps fetch the same free spot price (xaus.com, AED per gram, no key) and turn it into karat rates with the same code: `src/gold.ts` and `src/prices.ts` from Zewar.
-- At first that code is copied into Sifr as `src/gold/`, with the same tests. Once a third app needs it, it moves into a shared Silsila package.
+- Both apps fetch the same free prices (xaus.com, no key: gold in AED per gram, silver in the same reply, platinum and palladium as the last daily close) and turn them into purity rates with the same code: `src/metals.ts` and `src/prices.ts` from Zewar.
+- At first that code is copied into Sifr as `src/metals/`, with the same tests. Once a third app needs it, it moves into a shared Silsila package.
 - Each app fetches the price itself, so Sifr never depends on Zewar being up. Zewar's own jeweller rates stay in Zewar; Sifr uses the spot price unless a later version adds its own board rates.
 
 ## 2. Linking a Zewar account
@@ -55,7 +59,7 @@ Zewar and Sifr have separate Supabase projects and separate accounts (see [plan.
 1. **In Zewar**, signed in: Account > Connected apps > **Connect Sifr**. Zewar shows a one-time code such as `ZW-7K3P-9QX2`, valid for 10 minutes. Zewar stores only a hash of it.
 2. **In Sifr**: Settings > **Connect Zewar**, enter the code. Sifr's edge function `zewar-link` sends the code to Zewar's edge function `link-exchange`.
 3. Zewar checks the code (unused, unexpired, at most 5 tries), records a link (owner, "Sifr", scope `summary:read`, hash of a new 32-byte token) and returns the token once.
-4. Sifr stores the token in `qadr_zewar_links`, a table with row level security that allows no browser access; only its edge functions read it with the service role. Sifr creates one net worth item, "Zewar gold", with `value_source = 'zewar'`. It is read-only in Sifr: it shows the total, what was paid, the gain or loss and the split by karat, with an **Open in Zewar** link for edits.
+4. Sifr stores the token in `qadr_zewar_links`, a table with row level security that allows no browser access; only its edge functions read it with the service role. Sifr creates one net worth item, "Zewar gold", with `value_source = 'zewar'`. It is read-only in Sifr: it shows the total, what was paid, the gain or loss and the split by metal, with an **Open in Zewar** link for edits.
 5. **Refresh:** Sifr's edge function `zewar-sync` runs when net worth opens (at most every 15 minutes) and daily from `pg_cron`. It calls Zewar's `portfolio-summary` with the token, updates the item's value, and writes a daily snapshot.
 6. **Disconnect** from either side. In Sifr it calls Zewar's `link-revoke` and deletes the token. In Zewar, Connected apps lists the link with a **Disconnect** button. When a token stops working, Sifr keeps the last value, switches the item to `manual`, and says Zewar was disconnected.
 
@@ -63,7 +67,7 @@ Zewar and Sifr have separate Supabase projects and separate accounts (see [plan.
 
 Right after linking, if Sifr has its own gold holdings, it asks once: "Move your 3 gold holdings into Zewar?" with **Move** and **Keep in Sifr**.
 
-- **Move:** Sifr sends each holding's id, name, karat, grams and amount paid to Zewar's `import-holdings` edge function. Zewar stores the Sifr id with each piece it creates (unique per owner), so sending the same holding twice returns the piece it already made instead of a second one. Zewar answers with the Sifr ids it has, and Sifr deletes only those. If the answer is lost or the delete fails, the next attempt resends the rest and finishes the job without counting any gold twice. Until a holding is deleted in Sifr, Sifr leaves it out of net worth if Zewar has acknowledged it. The link token gets a second scope, `pieces:create`, for this step only; it stays until the move has finished, then is dropped.
+- **Move:** Sifr sends each holding's id, name, metal, purity, grams and amount paid to Zewar's `import-holdings` edge function. Zewar stores the Sifr id with each piece it creates (unique per owner), so sending the same holding twice returns the piece it already made instead of a second one. Zewar answers with the Sifr ids it has, and Sifr deletes only those. If the answer is lost or the delete fails, the next attempt resends the rest and finishes the job without counting any gold twice. Until a holding is deleted in Sifr, Sifr leaves it out of net worth if Zewar has acknowledged it. The link token gets a second scope, `pieces:create`, for this step only; it stays until the move has finished, then is dropped.
 - **Keep in Sifr:** both stay, and Sifr shows a short note on its gold holdings that Zewar may count some of the same gold, with the Move button again.
 
 ### What Sifr receives
@@ -73,12 +77,14 @@ Right after linking, if Sifr has its own gold holdings, it asks once: "Move your
   "asOf": "2027-01-05T10:00:00Z",
   "currency": "AED",
   "rateBasis": "spot",
-  "spotFilsPerFineGram": 40000,
+  "spotFilsPerFineGram": { "gold": 40000, "silver": 400 },
   "valueFils": 1234500,
   "costFils": 1100000,
-  "fineGoldMg": 30120,
   "pieceCount": 7,
-  "byKarat": [{ "karat": 22, "weightMg": 25000, "valueFils": 916000 }]
+  "byMetal": [
+    { "metal": "gold", "fineMg": 30120, "valueFils": 1214500 },
+    { "metal": "silver", "fineMg": 50000, "valueFils": 20000 }
+  ]
 }
 ```
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Piece } from "./gold.ts";
+import type { Piece } from "./metals.ts";
 import { localStore } from "./store.ts";
 import type { PieceStore } from "./store.ts";
 

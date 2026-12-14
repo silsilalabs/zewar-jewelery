@@ -13,39 +13,40 @@ Zewar is the detailed gold and jewellery record in the Silsila Labs family. Sifr
 
 All money is whole fils and all weight whole milligrams.
 
-| Field                             | Notes                                                                             |
-| --------------------------------- | --------------------------------------------------------------------------------- |
-| `id`                              | UUID                                                                              |
-| `name`, `type`                    | ring, necklace, chain, bangle, bracelet, earrings, pendant, set, coin, bar, other |
-| `karat`                           | 24, 22, 21, 18, 14 or 9                                                           |
-| `gold_weight_mg`                  | Gold only, stones excluded. Required, above zero.                                 |
-| `gross_weight_mg`                 | Optional, with stones. Not below the gold weight.                                 |
-| `purchase_date`, `purchased_from` | Optional                                                                          |
-| `price_paid`                      | Everything paid: gold, making charges, VAT. Zero for a gift.                      |
-| `making_charges`                  | Optional part of `price_paid`                                                     |
-| `stones_value`                    | Optional estimate, added to the value                                             |
-| `condition`                       | new, excellent, good, worn, damaged                                               |
-| `status`                          | owned, sold, gifted; `sold_date` and `sold_price` when sold                       |
-| `notes`, `tags`                   | Free text                                                                         |
-| photos                            | Up to 12 per piece, resized to 1600px JPEG                                        |
+| Field                             | Notes                                                                              |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| `id`                              | UUID                                                                               |
+| `name`, `type`                    | ring, necklace, chain, bangle, bracelet, earrings, pendant, set, coin, bar, other  |
+| `metal`, `fineness`               | gold, silver, platinum or palladium; fineness per thousand (22K = 916, 925 silver) |
+| `weight_mg`                       | Metal only, stones excluded. Required, above zero.                                 |
+| `gross_weight_mg`                 | Optional, with stones. Not below the metal weight.                                 |
+| `mint`, `serial`                  | Coins and bars: mint or brand, serial number                                       |
+| `purchase_date`, `purchased_from` | Optional                                                                           |
+| `price_paid`                      | Everything paid: metal, making charges or premium, VAT. Zero for a gift.           |
+| `making_charges`                  | Optional part of `price_paid`                                                      |
+| `stones_value`                    | Optional estimate, added to the value                                              |
+| `condition`                       | new, excellent, good, worn, damaged                                                |
+| `status`                          | owned, sold, gifted; `sold_date` and `sold_price` when sold                        |
+| `notes`, `tags`                   | Free text                                                                          |
+| photos                            | Up to 12 per piece, resized to 1600px JPEG                                         |
 
-Rates: the live spot price (cached) and an optional per-karat rate the person enters from their jeweller.
+Rates: the live price of each metal (cached) and an optional rate for any metal and purity the person enters from their jeweller.
 
 ## Screens
 
-- **Portfolio:** worth today, paid, gain, fine gold, pieces; by karat; sold pieces; the break-even gold price; today's rate board.
-- **Pieces:** search, owned/sold/given away, sort by date, value, gain, weight or name.
+- **Portfolio:** worth today, paid, gain, pieces; by metal and purity; sold pieces; the break-even price when one metal is held; today's rate board.
+- **Pieces:** search, jewellery or coins and bars, owned/sold/given away, sort by date, value, gain, weight or name.
 - **Piece:** photos, today's value and gain, every detail, edit and delete.
 - **Add or edit a piece:** the fields above, with plain error messages next to each field.
-- **Rates:** the live rate per karat and the person's own jeweller rates.
+- **Rates:** the live rate per metal and purity and the person's own jeweller rates.
 - **Account:** sign-in once a backend exists, and the JSON copy.
 
 ## Valuation
 
-- Spot is the price of fine gold in AED per gram from [xaus.com](https://xaus.com/api) (free, no key, open to browsers, 120 requests a minute per address). It's fetched at most every 15 minutes and the last good price is kept.
-- Karat rate = spot x purity (24K 0.999, 22K 0.916, 21K 0.875, 18K 0.750, 14K 0.585, 9K 0.375), unless the person entered a rate for that karat.
-- Value = gold weight x karat rate + stones estimate. Gain = value - price paid.
-- Break-even = (price paid - stones) / grams of fine gold: the spot price at which the gold covers its cost.
+- Prices come from [xaus.com](https://xaus.com/api) (free, no key, open to browsers): fine gold in AED per gram and silver in the spot reply (120 requests a minute per address), platinum and palladium as the last daily close (20 a minute). Dollar prices convert at 3.6725 AED and 31.1035 g per troy ounce. They're fetched at most every 15 minutes and the last good prices are kept.
+- Purity rate = fine-metal price x fineness / 1000, unless the person entered a rate for that metal and purity.
+- Value = metal weight x purity rate + stones estimate. Gain = value - price paid.
+- Break-even = (price paid - stones) / grams of fine metal: the price at which the metal covers its cost. Shown only when every priced piece is one metal.
 - Sold pieces count only toward the realised result (sold price - price paid). Given-away pieces count toward nothing.
 
 If xaus.com goes away, `src/prices.ts` is the one place to change. A second source can sit behind the same `Spot` shape. Rates a person enters keep working with no feed at all.

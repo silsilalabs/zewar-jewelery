@@ -1,12 +1,14 @@
 import { useState } from "react";
 import {
-  BOARD_KARATS,
+  METAL_NAMES,
+  METALS,
+  STANDARDS,
   formatMoney,
-  karatRate,
   parseMoney,
-  PURITY,
-} from "../gold.ts";
-import type { Karat } from "../gold.ts";
+  purityRate,
+  rateKey,
+} from "../metals.ts";
+import type { Metal, Standard } from "../metals.ts";
 import type { RatesState } from "../useRates.ts";
 import { RatesStrip } from "./RatesStrip.tsx";
 
@@ -15,34 +17,58 @@ export function RatesPage({ rates }: { rates: RatesState }) {
     <main className="wrap content">
       <p className="eyebrow">Rates</p>
       <h1 id="page-title" tabIndex={-1}>
-        Gold rates
+        Metal rates
       </h1>
       <p>
-        Zewar values gold at the live spot price for fine gold, scaled by each
-        karat's purity. Jewellers buy and sell a little either side of it. To
-        value your pieces at the rate a jeweller quotes you, enter it below; it
-        replaces spot for that karat until you clear it.
+        Zewar values each metal at its live price for fine metal, scaled by the
+        piece's purity. Jewellers and bullion dealers buy and sell a little
+        either side of it. To value your pieces at the rate a shop quotes you,
+        enter it below; it replaces the live price for that purity until you
+        clear it.
       </p>
       <RatesStrip rates={rates} />
-      <section className="panel" aria-labelledby="board-title">
-        <div className="panel-heading">
-          <h2 id="board-title">Your jeweller's rates</h2>
-        </div>
-        <div className="panel-body form-grid">
-          {BOARD_KARATS.map((karat) => (
-            <BoardRate key={karat} karat={karat} rates={rates} />
-          ))}
-        </div>
-      </section>
+      {METALS.map((metal) => (
+        <section
+          key={metal}
+          className="panel"
+          aria-labelledby={`board-${metal}`}
+        >
+          <div className="panel-heading">
+            <h2 id={`board-${metal}`}>
+              Your {METAL_NAMES[metal].toLowerCase()} rates
+            </h2>
+          </div>
+          <div className="panel-body form-grid">
+            {STANDARDS[metal].map((standard) => (
+              <BoardRate
+                key={standard.fineness}
+                metal={metal}
+                standard={standard}
+                rates={rates}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </main>
   );
 }
 
-function BoardRate({ karat, rates }: { karat: Karat; rates: RatesState }) {
-  const saved = rates.manual[karat];
+function BoardRate({
+  metal,
+  standard,
+  rates,
+}: {
+  metal: Metal;
+  standard: Standard;
+  rates: RatesState;
+}) {
+  const key = rateKey(metal, standard.fineness);
+  const saved = rates.manual[key];
   const [text, setText] = useState(saved ? (saved / 100).toFixed(2) : "");
   const [problem, setProblem] = useState<string | null>(null);
-  const spot = rates.spot ? karatRate(rates.spot.filsPerFineGram, karat) : null;
+  const live = rates.spot?.filsPerFineGram[metal];
+  const spot = live ? purityRate(live, standard.fineness) : null;
   function commit() {
     const fils = parseMoney(text);
     if (text.trim() && (fils === null || fils === 0)) {
@@ -50,13 +76,13 @@ function BoardRate({ karat, rates }: { karat: Karat; rates: RatesState }) {
       return;
     }
     setProblem(null);
-    rates.setManual(karat, fils);
+    rates.setManual(metal, standard.fineness, fils);
   }
   return (
     <div className="field">
-      <label htmlFor={`rate-${karat}`}>{karat}K per gram (AED)</label>
+      <label htmlFor={`rate-${key}`}>{standard.label} per gram (AED)</label>
       <input
-        id={`rate-${karat}`}
+        id={`rate-${key}`}
         inputMode="decimal"
         value={text}
         placeholder={spot ? (spot / 100).toFixed(2) : ""}
@@ -66,7 +92,7 @@ function BoardRate({ karat, rates }: { karat: Karat; rates: RatesState }) {
       />
       <span className={problem ? "field-error" : "hint"}>
         {problem ??
-          `${(PURITY[karat] * 1000).toFixed(0)} fine.${spot ? ` Spot gives ${formatMoney(spot)}.` : ""}${saved ? " Clear to go back to spot." : ""}`}
+          `${standard.fineness} fine.${spot ? ` Live price gives ${formatMoney(spot)}.` : ""}${saved ? " Clear to go back to the live price." : ""}`}
       </span>
     </div>
   );
