@@ -1,6 +1,6 @@
 // The on-device store: pieces and their photos in IndexedDB. It works with no account
 // or server; a synced store can replace it behind the same interface.
-import type { Piece } from "./gold.ts";
+import type { Piece } from "./metals.ts";
 import { normalizePiece } from "./pieces.ts";
 
 export interface PieceStore {

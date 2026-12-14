@@ -57,8 +57,8 @@ async function as(db, user, sql, params = []) {
   }
 }
 
-const insertPiece = `insert into public.zewar_pieces (name, karat, gold_weight_mg, price_paid)
-  values ($1, 22, 10000, 300000) returning id`;
+const insertPiece = `insert into public.zewar_pieces (name, fineness, weight_mg, price_paid)
+  values ($1, 916, 10000, 300000) returning id`;
 
 test("people see and change only their own pieces", async () => {
   const db = await database();
@@ -90,7 +90,7 @@ test("people see and change only their own pieces", async () => {
     as(
       db,
       BOB,
-      `insert into public.zewar_pieces (user_id, name, karat, gold_weight_mg) values ($1, 'x', 22, 1)`,
+      `insert into public.zewar_pieces (user_id, name, fineness, weight_mg) values ($1, 'x', 916, 1)`,
       [ALICE],
     ),
     /row-level security/,
@@ -121,32 +121,44 @@ test("the table refuses values the app would never write", async () => {
   const db = await database();
   const bad = [
     [
-      "karat",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg) values ('x', 23, 1)",
+      "purity",
+      "insert into public.zewar_pieces (name, fineness, weight_mg) values ('x', 917, 1)",
+    ],
+    [
+      "purity of another metal",
+      "insert into public.zewar_pieces (name, metal, fineness, weight_mg) values ('x', 'silver', 916, 1)",
+    ],
+    [
+      "unknown metal",
+      "insert into public.zewar_pieces (name, metal, fineness, weight_mg) values ('x', 'copper', 999, 1)",
+    ],
+    [
+      "long serial",
+      `insert into public.zewar_pieces (name, type, fineness, weight_mg, serial) values ('x', 'bar', 999, 1, '${"9".repeat(61)}')`,
     ],
     [
       "weight",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg) values ('x', 22, 0)",
+      "insert into public.zewar_pieces (name, fineness, weight_mg) values ('x', 916, 0)",
     ],
     [
       "blank name",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg) values ('  ', 22, 1)",
+      "insert into public.zewar_pieces (name, fineness, weight_mg) values ('  ', 916, 1)",
     ],
     [
       "gross",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg, gross_weight_mg) values ('x', 22, 10, 5)",
+      "insert into public.zewar_pieces (name, fineness, weight_mg, gross_weight_mg) values ('x', 916, 10, 5)",
     ],
     [
       "making",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg, price_paid, making_charges) values ('x', 22, 1, 10, 20)",
+      "insert into public.zewar_pieces (name, fineness, weight_mg, price_paid, making_charges) values ('x', 916, 1, 10, 20)",
     ],
     [
       "sold without price",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg, status) values ('x', 22, 1, 'sold')",
+      "insert into public.zewar_pieces (name, fineness, weight_mg, status) values ('x', 916, 1, 'sold')",
     ],
     [
       "sale before purchase",
-      "insert into public.zewar_pieces (name, karat, gold_weight_mg, status, sold_price, purchase_date, sold_date) values ('x', 22, 1, 'sold', 5, '2025-02-01', '2025-01-01')",
+      "insert into public.zewar_pieces (name, fineness, weight_mg, status, sold_price, purchase_date, sold_date) values ('x', 916, 1, 'sold', 5, '2025-02-01', '2025-01-01')",
     ],
   ];
   for (const [label, sql] of bad) {
@@ -208,12 +220,20 @@ test("photo files are only reachable in the owner's folder", async () => {
   assert.equal(bucket.rows[0].public, false);
 });
 
-test("jeweller rates are one per karat per person", async () => {
+test("jeweller rates are one per metal and purity per person", async () => {
   const db = await database();
   const put =
-    "insert into public.zewar_board_rates (karat, fils_per_gram) values (22, $1)";
-  await as(db, ALICE, put, [38000]);
-  await assert.rejects(as(db, ALICE, put, [39000]), /duplicate key/);
+    "insert into public.zewar_board_rates (metal, fineness, fils_per_gram) values ($1, $2, $3)";
+  await as(db, ALICE, put, ["gold", 916, 38000]);
+  await as(db, ALICE, put, ["silver", 925, 370]);
+  await assert.rejects(
+    as(db, ALICE, put, ["gold", 916, 39000]),
+    /duplicate key/,
+  );
+  await assert.rejects(
+    as(db, ALICE, put, ["platinum", 916, 9000]),
+    /violates check constraint/,
+  );
   assert.equal(
     (await as(db, BOB, "select * from public.zewar_board_rates")).rows.length,
     0,
@@ -230,4 +250,19 @@ test("updated_at is set by the database", async () => {
     [id],
   );
   assert.ok(new Date(rows[0].updated_at).getFullYear() > 2000);
+});
+
+test("a silver coin with its mint and serial is stored", async () => {
+  const db = await database();
+  const { rows } = await as(
+    db,
+    ALICE,
+    `insert into public.zewar_pieces (name, type, metal, fineness, weight_mg, mint, serial)
+      values ('Coin', 'coin', 'silver', 999, 31103, 'Example Mint', 'A1') returning metal, fineness, mint`,
+  );
+  assert.deepEqual(rows[0], {
+    metal: "silver",
+    fineness: 999,
+    mint: "Example Mint",
+  });
 });

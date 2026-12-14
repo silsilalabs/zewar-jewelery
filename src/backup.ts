@@ -1,5 +1,5 @@
 // A JSON copy of the pieces, without photos, so a person can keep or move their records.
-import type { Piece } from "./gold.ts";
+import type { Piece } from "./metals.ts";
 import { normalizePiece } from "./pieces.ts";
 
 export const BACKUP_KIND = "zewar-backup";

@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { formatGrams, formatMoney, rateFor, valuePiece } from "../gold.ts";
+import {
+  METAL_NAMES,
+  formatGrams,
+  formatMoney,
+  isBullion,
+  purityLabel,
+  rateFor,
+  standardName,
+  valuePiece,
+} from "../metals.ts";
 import { CONDITIONS, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
@@ -77,9 +86,9 @@ export function PieceDetail({
       )}
       {!v && piece.status === "owned" && (
         <p className="muted">
-          There's no {piece.karat}K rate yet, so this piece isn't valued.
-          Refresh the live price or{" "}
-          <a href="#/rates">add your jeweller's {piece.karat}K rate</a>.
+          There's no {standardName(piece.metal, piece.fineness)} rate yet, so
+          this piece isn't valued. Refresh the live prices or{" "}
+          <a href="#/rates">add your own rate for it</a>.
         </p>
       )}
       {v && rates.rates && piece.status === "owned" && (
@@ -104,14 +113,18 @@ export function PieceDetail({
               </div>
             </div>
             <p className="small muted">
-              {formatGrams(piece.goldWeightMg)} of {piece.karat}K at{" "}
-              {formatMoney(rateFor(rates.rates, piece.karat) ?? 0)} a gram
+              {formatGrams(piece.weightMg)} of{" "}
+              {standardName(piece.metal, piece.fineness)} at{" "}
+              {formatMoney(
+                rateFor(rates.rates, piece.metal, piece.fineness) ?? 0,
+              )}{" "}
+              a gram
               {piece.stonesValue
                 ? `, plus ${formatMoney(piece.stonesValue)} for stones`
                 : ""}
               .
               {v.breakEvenSpot !== null &&
-                ` It covers its cost once fine gold reaches ${formatMoney(v.breakEvenSpot)} a gram.`}
+                ` It covers its cost once fine ${METAL_NAMES[piece.metal].toLowerCase()} reaches ${formatMoney(v.breakEvenSpot)} a gram.`}
             </p>
           </div>
         </section>
@@ -122,10 +135,27 @@ export function PieceDetail({
           <dl className="facts">
             <dt>Type</dt>
             <dd>{PIECE_TYPES[piece.type]}</dd>
-            <dt>Karat</dt>
-            <dd>{piece.karat}K</dd>
-            <dt>Gold weight</dt>
-            <dd>{formatGrams(piece.goldWeightMg)}</dd>
+            <dt>Metal</dt>
+            <dd>{METAL_NAMES[piece.metal]}</dd>
+            <dt>{piece.metal === "gold" ? "Karat" : "Purity"}</dt>
+            <dd>
+              {purityLabel(piece.metal, piece.fineness)}
+              {piece.metal === "gold" ? ` (${piece.fineness} fine)` : ""}
+            </dd>
+            <dt>{METAL_NAMES[piece.metal]} weight</dt>
+            <dd>{formatGrams(piece.weightMg)}</dd>
+            {piece.mint && (
+              <>
+                <dt>Mint or brand</dt>
+                <dd>{piece.mint}</dd>
+              </>
+            )}
+            {piece.serial && (
+              <>
+                <dt>Serial number</dt>
+                <dd>{piece.serial}</dd>
+              </>
+            )}
             {piece.grossWeightMg !== null && (
               <>
                 <dt>Total weight</dt>
@@ -141,7 +171,7 @@ export function PieceDetail({
             <dd>
               <Money fils={piece.pricePaid} />
               {piece.makingCharges !== null &&
-                ` (making charges ${formatMoney(piece.makingCharges)})`}
+                ` (${isBullion(piece) ? "premium" : "making charges"} ${formatMoney(piece.makingCharges)})`}
             </dd>
             <dt>Condition</dt>
             <dd>{CONDITIONS[piece.condition]}</dd>

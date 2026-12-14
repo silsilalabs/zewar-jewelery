@@ -1,4 +1,10 @@
-import { formatGrams, formatMoney, portfolio } from "../gold.ts";
+import {
+  METAL_NAMES,
+  formatGrams,
+  formatMoney,
+  portfolio,
+  purityLabel,
+} from "../metals.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
 import { Gain, Money } from "../ui.tsx";
@@ -16,7 +22,7 @@ export function PortfolioPage({
     <main className="wrap content">
       <p className="eyebrow">Portfolio</p>
       <h1 id="page-title" tabIndex={-1}>
-        Your gold
+        Your metals
       </h1>
       {pieces.error && <p role="alert">{pieces.error}</p>}
       {list === null ? (
@@ -26,7 +32,7 @@ export function PortfolioPage({
           <div className="panel-body">
             <h2 id="empty-title">Add your first piece</h2>
             <p>
-              Enter a piece's karat, gold weight and what you paid, and Zewar
+              Enter a piece's metal, purity, weight and what you paid, and Zewar
               shows what it's worth at today's rate. Everything stays on this
               device.
             </p>
@@ -39,7 +45,7 @@ export function PortfolioPage({
         <Summary pieces={pieces} rates={rates} />
       ) : (
         <p className="muted">
-          Your pieces are saved. Values show once a gold rate is known.
+          Your pieces are saved. Values show once a metal price is known.
         </p>
       )}
       <RatesStrip rates={rates} />
@@ -55,7 +61,7 @@ function Summary({
   rates: RatesState;
 }) {
   const p = portfolio(pieces.pieces ?? [], rates.rates!);
-  const spot = rates.rates!.spotFilsPerFineGram;
+  const live = p.breakEven ? rates.rates!.spot[p.breakEven.metal] : undefined;
   return (
     <>
       <section className="panel" aria-labelledby="worth-title">
@@ -78,12 +84,6 @@ function Summary({
               </span>
             </div>
             <div className="stat">
-              <span className="stat-label">Fine gold</span>
-              <span className="stat-value">
-                {formatGrams(Math.round(p.fineGrams * 1000))}
-              </span>
-            </div>
-            <div className="stat">
               <span className="stat-label">Pieces</span>
               <span className="stat-value">{p.count}</span>
             </div>
@@ -91,59 +91,75 @@ function Summary({
           {p.unpriced > 0 && (
             <p className="small warning-text">
               {p.unpriced} {p.unpriced === 1 ? "piece isn't" : "pieces aren't"}{" "}
-              counted here because there's no{" "}
-              {p.missingKarats.map((k) => `${k}K`).join(" or ")} rate yet.{" "}
-              <a href="#/rates">Add your jeweller's rate</a> or refresh the live
-              price.
+              counted here because there's no {p.missing.join(" or ")} rate yet.{" "}
+              <a href="#/rates">Add your own rate</a> or refresh the live
+              prices.
             </p>
           )}
-          {p.breakEvenSpot !== null && spot !== null && p.unpriced === 0 && (
+          {p.breakEven && live && p.unpriced === 0 && (
             <p className="small muted">
-              Your gold covers what you paid once fine gold reaches{" "}
-              {formatMoney(p.breakEvenSpot)} a gram. Today it is{" "}
-              {formatMoney(spot)}.
+              Your {METAL_NAMES[p.breakEven.metal].toLowerCase()} covers what
+              you paid once the fine metal reaches{" "}
+              {formatMoney(p.breakEven.filsPerFineGram)} a gram. Today it is{" "}
+              {formatMoney(live)}.
             </p>
           )}
           {p.makingCharges > 0 && (
             <p className="small muted">
-              {formatMoney(p.makingCharges)} of what you paid was making
-              charges, which jewellers don't usually buy back.
+              {formatMoney(p.makingCharges)} of what you paid was making charges
+              and premiums, which shops don't usually buy back.
             </p>
           )}
         </div>
       </section>
-      {p.byKarat.length > 0 && (
-        <section className="panel" aria-labelledby="karat-title">
+      {p.byMetal.length > 0 && (
+        <section className="panel" aria-labelledby="metal-title">
           <div className="panel-heading">
-            <h2 id="karat-title">By karat</h2>
+            <h2 id="metal-title">By metal</h2>
             <a href="#/pieces">All pieces</a>
           </div>
           <div className="panel-bleed">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Karat</th>
+                  <th scope="col">Purity</th>
                   <th scope="col">Pieces</th>
-                  <th scope="col">Gold weight</th>
+                  <th scope="col">Weight</th>
                   <th scope="col">Worth</th>
                 </tr>
               </thead>
-              <tbody>
-                {p.byKarat.map((k) => (
-                  <tr key={k.karat}>
-                    <th scope="row">{k.karat}K</th>
-                    <td>{k.count}</td>
-                    <td>{formatGrams(k.weightMg)}</td>
+              {p.byMetal.map((m) => (
+                <tbody key={m.metal}>
+                  <tr className="table-group">
+                    <th scope="rowgroup">{METAL_NAMES[m.metal]}</th>
+                    <td>{m.count}</td>
+                    <td>{formatGrams(Math.round(m.fineGrams * 1000))} fine</td>
                     <td>
-                      {k.value === null ? (
+                      {m.unpriced === m.count ? (
                         <span className="muted">No rate yet</span>
                       ) : (
-                        <Money fils={k.value} />
+                        <Money fils={m.value} />
                       )}
                     </td>
                   </tr>
-                ))}
-              </tbody>
+                  {p.byStandard
+                    .filter((k) => k.metal === m.metal)
+                    .map((k) => (
+                      <tr key={k.fineness}>
+                        <th scope="row">{purityLabel(k.metal, k.fineness)}</th>
+                        <td>{k.count}</td>
+                        <td>{formatGrams(k.weightMg)}</td>
+                        <td>
+                          {k.value === null ? (
+                            <span className="muted">No rate yet</span>
+                          ) : (
+                            <Money fils={k.value} />
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              ))}
             </table>
           </div>
         </section>

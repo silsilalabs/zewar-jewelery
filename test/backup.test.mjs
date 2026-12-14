@@ -7,7 +7,7 @@ test("a backup round-trips its pieces without photos", () => {
   const piece = {
     ...blankPiece(new Date("2026-01-01")),
     name: "Coin",
-    goldWeightMg: 8000,
+    weightMg: 8000,
     photoIds: ["x"],
   };
   const back = readBackup(backupJson([piece], new Date("2026-01-02")));

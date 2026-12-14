@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { isKarat, KARATS, parseGrams, parseMoney } from "../gold.ts";
-import type { Condition, Piece, PieceType, Status } from "../gold.ts";
+import {
+  METAL_NAMES,
+  STANDARDS,
+  isMetal,
+  isStandard,
+  parseGrams,
+  parseMoney,
+} from "../metals.ts";
+import type { Condition, Metal, Piece, PieceType, Status } from "../metals.ts";
 import {
   blankPiece,
+  defaultFineness,
   CONDITIONS,
   PIECE_TYPES,
   pieceProblems,
@@ -16,14 +24,17 @@ import { Photo } from "../ui.tsx";
 type Draft = {
   name: string;
   type: PieceType;
-  karat: string;
-  goldWeight: string;
+  metal: Metal;
+  fineness: string;
+  weight: string;
   grossWeight: string;
   purchaseDate: string;
   purchasedFrom: string;
   pricePaid: string;
   makingCharges: string;
   stonesValue: string;
+  mint: string;
+  serial: string;
   condition: Condition;
   status: Status;
   soldDate: string;
@@ -40,14 +51,17 @@ function draftFrom(piece: Piece): Draft {
   return {
     name: piece.name,
     type: piece.type,
-    karat: String(piece.karat),
-    goldWeight: grams(piece.goldWeightMg),
+    metal: piece.metal,
+    fineness: String(piece.fineness),
+    weight: grams(piece.weightMg),
     grossWeight: grams(piece.grossWeightMg),
     purchaseDate: piece.purchaseDate ?? "",
     purchasedFrom: piece.purchasedFrom,
     pricePaid: piece.pricePaid ? money(piece.pricePaid) : "",
     makingCharges: money(piece.makingCharges),
     stonesValue: money(piece.stonesValue),
+    mint: piece.mint,
+    serial: piece.serial,
     condition: piece.condition,
     status: piece.status,
     soldDate: piece.soldDate ?? "",
@@ -65,10 +79,12 @@ function pieceFrom(
   photoIds: string[],
 ): { piece: Piece; problems: Problems } {
   const problems: Problems = {};
-  const karat = Number(d.karat);
-  const goldWeightMg = parseGrams(d.goldWeight);
-  if (d.goldWeight && goldWeightMg === null)
-    problems.goldWeight = "Enter grams, like 12.5.";
+  const metal = isMetal(d.metal) ? d.metal : "gold";
+  const fineness = Number(d.fineness);
+  const weightMg = parseGrams(d.weight);
+  if (d.weight && weightMg === null)
+    problems.weight = "Enter grams, like 12.5.";
+  const bullion = d.type === "coin" || d.type === "bar";
   const grossWeightMg = d.grossWeight ? parseGrams(d.grossWeight) : null;
   if (d.grossWeight && grossWeightMg === null)
     problems.grossWeight = "Enter grams, like 14.2.";
@@ -82,14 +98,19 @@ function pieceFrom(
     ...base,
     name: d.name.trim(),
     type: d.type,
-    karat: isKarat(karat) ? karat : 22,
-    goldWeightMg: goldWeightMg ?? 0,
+    metal,
+    fineness: isStandard(metal, fineness)
+      ? fineness
+      : defaultFineness(metal, d.type),
+    weightMg: weightMg ?? 0,
     grossWeightMg,
     purchaseDate: d.purchaseDate || null,
     purchasedFrom: d.purchasedFrom.trim(),
     pricePaid: moneyField("pricePaid") ?? 0,
     makingCharges: moneyField("makingCharges"),
-    stonesValue: moneyField("stonesValue"),
+    stonesValue: bullion ? null : moneyField("stonesValue"),
+    mint: bullion ? d.mint.trim().slice(0, 120) : "",
+    serial: bullion ? d.serial.trim().slice(0, 60) : "",
     condition: d.condition,
     status: d.status,
     soldDate: d.status === "sold" ? d.soldDate || null : null,
@@ -105,7 +126,8 @@ function pieceFrom(
   const checks = pieceProblems(piece);
   const fieldFor: Partial<Record<keyof Piece, keyof Draft>> = {
     name: "name",
-    goldWeightMg: "goldWeight",
+    weightMg: "weight",
+    fineness: "fineness",
     grossWeightMg: "grossWeight",
     makingCharges: "makingCharges",
     soldPrice: "soldPrice",
@@ -259,9 +281,23 @@ export function PieceForm({
       ))}
     </select>
   );
-  const karatOptions = Object.fromEntries(
-    KARATS.map((k) => [String(k), `${k}K`]),
+  const purityOptions = Object.fromEntries(
+    STANDARDS[draft.metal].map((s) => [String(s.fineness), s.label]),
   ) as Record<string, string>;
+  const metalName = METAL_NAMES[draft.metal].toLowerCase();
+  const bullion = draft.type === "coin" || draft.type === "bar";
+  /** Changing the metal or the type keeps the purity when it still fits, and picks the usual one when not. */
+  function setKind(next: { metal?: Metal; type?: PieceType }) {
+    setDraft((d) => {
+      if (!d) return d;
+      const metal = next.metal ?? d.metal;
+      const type = next.type ?? d.type;
+      const fineness = isStandard(metal, Number(d.fineness))
+        ? d.fineness
+        : String(defaultFineness(metal, type));
+      return { ...d, metal, type, fineness };
+    });
+  }
 
   return (
     <main className="wrap content">
@@ -281,20 +317,70 @@ export function PieceForm({
               "Name",
               text("name", { autoComplete: "off", maxLength: 120 }),
             )}
-            {field("type", "Type", select("type", PIECE_TYPES))}
-            {field("karat", "Karat", select("karat", karatOptions))}
             {field(
-              "goldWeight",
-              "Gold weight (g)",
-              text("goldWeight", { inputMode: "decimal" }),
-              "Without stones. It's on the receipt or the tag.",
+              "type",
+              "Type",
+              <select
+                id="f-type"
+                value={draft.type}
+                onChange={(e) => setKind({ type: e.target.value as PieceType })}
+              >
+                {(Object.keys(PIECE_TYPES) as PieceType[]).map((o) => (
+                  <option key={o} value={o}>
+                    {PIECE_TYPES[o]}
+                  </option>
+                ))}
+              </select>,
             )}
             {field(
-              "grossWeight",
-              "Total weight (g)",
-              text("grossWeight", { inputMode: "decimal" }),
-              "Optional, with stones.",
+              "metal",
+              "Metal",
+              <select
+                id="f-metal"
+                value={draft.metal}
+                onChange={(e) => setKind({ metal: e.target.value as Metal })}
+              >
+                {(Object.keys(METAL_NAMES) as Metal[]).map((m) => (
+                  <option key={m} value={m}>
+                    {METAL_NAMES[m]}
+                  </option>
+                ))}
+              </select>,
             )}
+            {field(
+              "fineness",
+              draft.metal === "gold" ? "Karat" : "Purity",
+              select("fineness", purityOptions),
+            )}
+            {field(
+              "weight",
+              `${METAL_NAMES[draft.metal]} weight (g)`,
+              text("weight", { inputMode: "decimal" }),
+              bullion
+                ? "The weight stamped on it or its card."
+                : "Without stones. It's on the receipt or the tag.",
+            )}
+            {!bullion &&
+              field(
+                "grossWeight",
+                "Total weight (g)",
+                text("grossWeight", { inputMode: "decimal" }),
+                "Optional, with stones.",
+              )}
+            {bullion &&
+              field(
+                "mint",
+                "Mint or brand",
+                text("mint", { maxLength: 120 }),
+                "Optional, like the refiner or mint that made it.",
+              )}
+            {bullion &&
+              field(
+                "serial",
+                "Serial number",
+                text("serial", { maxLength: 60, autoComplete: "off" }),
+                "Optional, from the bar or its certificate.",
+              )}
             {field("condition", "Condition", select("condition", CONDITIONS))}
           </div>
         </section>
@@ -321,16 +407,19 @@ export function PieceForm({
             )}
             {field(
               "makingCharges",
-              "Making charges (AED)",
+              bullion ? "Premium (AED)" : "Making charges (AED)",
               text("makingCharges", { inputMode: "decimal" }),
-              "Optional, the part of the price that wasn't gold.",
+              bullion
+                ? "Optional, what you paid over the metal price."
+                : `Optional, the part of the price that wasn't ${metalName}.`,
             )}
-            {field(
-              "stonesValue",
-              "Stones value (AED)",
-              text("stonesValue", { inputMode: "decimal" }),
-              "Optional, your estimate. Added to the gold value.",
-            )}
+            {!bullion &&
+              field(
+                "stonesValue",
+                "Stones value (AED)",
+                text("stonesValue", { inputMode: "decimal" }),
+                `Optional, your estimate. Added to the ${metalName} value.`,
+              )}
           </div>
         </section>
         <section className="panel">
