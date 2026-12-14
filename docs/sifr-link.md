@@ -63,7 +63,7 @@ Zewar and Sifr have separate Supabase projects and separate accounts (see [plan.
 
 Right after linking, if Sifr has its own gold holdings, it asks once: "Move your 3 gold holdings into Zewar?" with **Move** and **Keep in Sifr**.
 
-- **Move:** Sifr sends each holding's name, karat, grams and amount paid to Zewar's `import-holdings` edge function. Zewar creates a piece for each and answers with what it created. Only then does Sifr delete those holdings, so a failure halfway leaves nothing lost. The link token gets a second scope, `pieces:create`, only for this one step, and only after the person presses Move.
+- **Move:** Sifr sends each holding's id, name, karat, grams and amount paid to Zewar's `import-holdings` edge function. Zewar stores the Sifr id with each piece it creates (unique per owner), so sending the same holding twice returns the piece it already made instead of a second one. Zewar answers with the Sifr ids it has, and Sifr deletes only those. If the answer is lost or the delete fails, the next attempt resends the rest and finishes the job without counting any gold twice. Until a holding is deleted in Sifr, Sifr leaves it out of net worth if Zewar has acknowledged it. The link token gets a second scope, `pieces:create`, for this step only; it stays until the move has finished, then is dropped.
 - **Keep in Sifr:** both stay, and Sifr shows a short note on its gold holdings that Zewar may count some of the same gold, with the Move button again.
 
 ### What Sifr receives
