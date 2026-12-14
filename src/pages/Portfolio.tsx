@@ -33,8 +33,7 @@ export function PortfolioPage({
             <h2 id="empty-title">Add your first piece</h2>
             <p>
               Enter a piece's metal, purity, weight and what you paid, and Zewar
-              shows what it's worth at today's rate. Everything stays on this
-              device.
+              shows what it's worth at today's rate. It's saved in your account.
             </p>
             <a className="primary" href="#/pieces/new">
               Add a piece

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createCloudStore } from "./cloudStore.ts";
-import { localStore, type PieceStore } from "./store.ts";
+import type { PieceStore } from "./store.ts";
 import { getSupabase } from "./supabase.ts";
 
 export type StoreChoice = {
@@ -10,7 +10,7 @@ export type StoreChoice = {
   where: "device" | "account";
 };
 
-/** Pieces live in the account when someone is signed in, and on this device otherwise. */
+/** Pieces live in the signed-in account. Signed out, there is nothing to read or write. */
 export function useAccountStore(
   session: Session | null | undefined,
 ): StoreChoice {
@@ -34,8 +34,7 @@ export function useAccountStore(
     };
   }, [userId]);
 
-  if (session === undefined) return { store: null, where: "device" };
-  if (!userId) return { store: localStore, where: "device" };
+  if (!userId) return { store: null, where: "account" };
   return {
     store: cloud?.userId === userId ? cloud.store : null,
     where: "account",

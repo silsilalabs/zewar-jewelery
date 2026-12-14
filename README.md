@@ -2,7 +2,7 @@
 
 Zewar is a Silsila Labs app for keeping a detailed record of your gold, silver, platinum and palladium, as jewellery or as coins and bars, and seeing what it is worth today against what you paid. It can also feed a summary into Sifr, the Silsila Labs budget app, so your metals show in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
 
-This first version runs entirely in the browser. Pieces and photos are kept on the device (IndexedDB); there is no account or server yet. The Supabase plan is in [docs/plan.md](docs/plan.md).
+Zewar needs an account. People sign in by email link or Google, and their pieces and photos are kept in their account in Supabase. Only the landing and account pages work signed out. Pieces left in a browser by the earliest on-device version can be moved into the account from the Account page. The plan is in [docs/plan.md](docs/plan.md).
 
 ## What it does
 
@@ -36,10 +36,11 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 ## Project layout
 
 - `brand/brand.config.json` and `brand/theme.css`: Zewar's name and colours. Change these, not the code.
+- `brand/logo/`: the Zewar Signet mark from the brand kit: the full-colour tile (also `public/favicon.svg`), a one-ink outline, and light and dark wordmark lockups.
 - `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
 - `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
 - `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
-- `src/pieces.ts`, `src/store.ts`: piece checks and the on-device store.
+- `src/pieces.ts`, `src/store.ts`: piece checks and the old on-device store, kept only to move its pieces into an account.
 - `src/cloudStore.ts`, `src/cloudRows.ts`, `src/moveToAccount.ts`: the synced store used when someone is signed in, and the move of on-device pieces into it.
 - `src/pages/`: the screens.
 - `src/silsila-tokens.css`: generated snapshot of the shared Silsila UI tokens. Don't edit by hand; see `npm run sync:ui`.
