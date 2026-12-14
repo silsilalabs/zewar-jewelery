@@ -168,8 +168,8 @@ const SAMPLES: Sample[] = [
     weightMg: 18_200,
     purchaseDate: "2023-08-19",
     purchasedFrom: "Mall of the Emirates",
-    pricePaid: 32_000,
-    makingCharges: 14_000,
+    pricePaid: 18_000,
+    makingCharges: 9_500,
     condition: "good",
   },
   {
@@ -181,8 +181,8 @@ const SAMPLES: Sample[] = [
     weightMg: 7_000,
     purchaseDate: "2024-02-14",
     purchasedFrom: "Dubai Mall",
-    pricePaid: 520_000,
-    makingCharges: 160_000,
+    pricePaid: 165_000,
+    makingCharges: 70_000,
     condition: "excellent",
   },
   {
