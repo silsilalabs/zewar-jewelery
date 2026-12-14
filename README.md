@@ -40,6 +40,7 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 - `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
 - `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
 - `src/pieces.ts`, `src/store.ts`: piece checks and the on-device store.
+- `src/cloudStore.ts`, `src/cloudRows.ts`, `src/moveToAccount.ts`: the synced store used when someone is signed in, and the move of on-device pieces into it.
 - `src/pages/`: the screens.
 - `src/silsila-tokens.css`: generated snapshot of the shared Silsila UI tokens. Don't edit by hand; see `npm run sync:ui`.
 

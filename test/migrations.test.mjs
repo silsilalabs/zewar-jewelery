@@ -285,3 +285,56 @@ test("jewellery can be marked as savings, but a coin cannot", async () => {
     ),
   );
 });
+
+test("the row the app writes for a piece is accepted and reads back the same", async () => {
+  const { blankPiece } = await import("../src/pieces.ts");
+  const { pieceToRow, rowToPiece } = await import("../src/cloudRows.ts");
+  const db = await database();
+  const piece = {
+    ...blankPiece(new Date("2026-01-05T10:00:00Z")),
+    id: "6f1d2c3b-4a59-4e8f-9a7b-1c2d3e4f5a6b",
+    name: "Wedding bangle",
+    type: "bangle",
+    weightMg: 24500,
+    grossWeightMg: 25100,
+    pricePaid: 640000,
+    makingCharges: 45000,
+    heldAsSavings: true,
+    tags: ["wedding"],
+  };
+  const row = pieceToRow(piece);
+  const columns = Object.keys(row);
+  const placeholders = columns.map((_, i) => "$" + (i + 1)).join(", ");
+  await as(
+    db,
+    ALICE,
+    "insert into public.zewar_pieces (" +
+      columns.join(", ") +
+      ") values (" +
+      placeholders +
+      ")",
+    columns.map((c) => row[c]),
+  );
+  const stored = (
+    await as(db, ALICE, "select * from public.zewar_pieces where id = $1", [
+      piece.id,
+    ])
+  ).rows[0];
+  const back = rowToPiece(
+    {
+      ...stored,
+      purchase_date: stored.purchase_date
+        ? stored.purchase_date.toISOString().slice(0, 10)
+        : null,
+      created_at: stored.created_at.toISOString(),
+      updated_at: stored.updated_at.toISOString(),
+    },
+    [],
+  );
+  assert.equal(back.name, "Wedding bangle");
+  assert.equal(back.weightMg, 24500);
+  assert.equal(back.grossWeightMg, 25100);
+  assert.equal(back.makingCharges, 45000);
+  assert.equal(back.heldAsSavings, true);
+  assert.deepEqual(back.tags, ["wedding"]);
+});

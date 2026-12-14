@@ -4,9 +4,11 @@ import { Account, useSession } from "./Account.tsx";
 import { product } from "./product.ts";
 import { hrefFor, oppositeTheme, routeFrom, themeFrom } from "./settings.ts";
 import type { Route } from "./settings.ts";
+import { useAccountStore } from "./useAccountStore.ts";
 import { usePieces } from "./usePieces.ts";
 import { useRates } from "./useRates.ts";
 import { DataPanel } from "./pages/DataPanel.tsx";
+import { MovePanel } from "./pages/MovePanel.tsx";
 import { PieceDetail } from "./pages/PieceDetail.tsx";
 import { PieceForm } from "./pages/PieceForm.tsx";
 import { PiecesPage } from "./pages/Pieces.tsx";
@@ -53,7 +55,8 @@ function App() {
   const [route, setRoute] = useState(() => routeFrom(location.hash));
   const previousRoute = useRef(hrefFor(route));
   const auth = useSession();
-  const pieces = usePieces();
+  const choice = useAccountStore(auth.session);
+  const pieces = usePieces(choice.store, choice.where);
   const rates = useRates();
   const [theme, setTheme] = useState(() =>
     themeFrom(
@@ -115,6 +118,7 @@ function App() {
     case "account":
       page = (
         <Account {...auth}>
+          <MovePanel pieces={pieces} />
           <DataPanel pieces={pieces} />
         </Account>
       );

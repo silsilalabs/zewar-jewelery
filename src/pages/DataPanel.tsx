@@ -25,8 +25,18 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
     try {
       const incoming = readBackup(await file.text());
       const known = new Set((pieces.pieces ?? []).map((p) => p.id));
-      const fresh = incoming.filter((p) => !known.has(p.id));
-      for (const piece of fresh) await pieces.save(piece);
+      // The account keys pieces by UUID, so an older id maps to the same UUID every
+      // time and a second import of the same copy is still recognised.
+      const adopt = pieces.store.adoptId?.bind(pieces.store);
+      const adopted = await Promise.all(
+        incoming.map(async (p) => ({
+          ...p,
+          id: adopt ? await adopt(p.id) : p.id,
+        })),
+      );
+      const fresh = adopted.filter((p) => !known.has(p.id));
+      // Photos aren't in a copy, so a copied piece starts without them.
+      for (const piece of fresh) await pieces.save({ ...piece, photoIds: [] });
       setMessage({
         tone: "status",
         text: `Added ${fresh.length} ${fresh.length === 1 ? "piece" : "pieces"}${
@@ -48,9 +58,11 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
       <div className="panel-body">
         <h2 id="data-title">Your records</h2>
         <p>
-          Your pieces and photos are saved in this browser on this device.
-          Download a copy to keep them safe or move them to another device. The
-          copy holds every detail except photos.
+          {pieces.where === "account"
+            ? "Your pieces and photos are saved in your account, so they're on any device where you sign in."
+            : "Your pieces and photos are saved in this browser on this device."}{" "}
+          Download a copy to keep them safe. The copy holds every detail except
+          photos.
         </p>
         <div className="actions">
           <button
