@@ -1,0 +1,85 @@
+# Backend: Supabase
+
+Silsila Labs products use [Supabase](https://supabase.com) as their standard backend: Postgres, auth, storage, and edge functions, all open source. Start on the free tier and move to Pro once real users depend on the app. Sites deploy on Vercel.
+
+The backend is optional. With no Supabase variables set, the starter runs as a static site and the account page says that no backend is connected. Add Supabase when the product needs accounts or sync, not before.
+
+## What the starter includes
+
+- `src/backend.ts`: reads and checks the Supabase settings. A half-set config, a non-https URL, or a secret key fails the app at startup rather than leaking or half-working. Tested in `test/backend.test.mjs`.
+- `src/supabase.ts`: `getSupabase()` returns a shared client, or `null` with no backend. The SDK loads in its own chunk only when a backend is configured.
+- `src/Account.tsx`: `useSession()` plus a `#/account` page with email magic-link sign-in (PKCE) and sign-out.
+
+The workspace stays public. To make a route signed-in only, check `useSession()` and send signed-out visitors to `#/account`. Remember that hiding a page is not access control: protect the data with row level security.
+
+## Set up a project
+
+1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). Pick the region closest to your users.
+2. In **Project Settings > API Keys**, copy the project URL and the **publishable** key (`sb_publishable_...`). Older projects may only show the legacy `anon` key; it works the same way.
+3. Copy `.env.example` to `.env.local` and fill in both values. `.env.local` is ignored by git. Restart `npm run dev`.
+4. In **Authentication > URL Configuration**, set the **Site URL** to the production address and add every address that may receive a magic link to **Redirect URLs**:
+   - `http://localhost:5173/**` for local development
+   - `https://<your-domain>/**` for production
+   - `https://*-<vercel-team-slug>.vercel.app/**` for Vercel preview deployments
+5. The default Supabase email sender is rate limited and only meant for testing. Before launch, set up custom SMTP under **Authentication > Emails** and edit the magic-link template.
+
+Never put the `service_role` key or a secret key (`sb_secret_...`) in a `VITE_` variable, in this repository, or in the browser. Anything prefixed `VITE_` is shipped to every visitor. Server-only work belongs in an edge function or a server, with its secrets in that environment.
+
+## Vercel
+
+Add the two variables in **Vercel > Project > Settings > Environment Variables**:
+
+| Name                            | Value                               | Environments                     |
+| ------------------------------- | ----------------------------------- | -------------------------------- |
+| `VITE_SUPABASE_URL`             | `https://<project-ref>.supabase.co` | Production, Preview, Development |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...`                | Production, Preview, Development |
+
+Vite reads them at build time, so redeploy after changing them. If previews should not touch production data, point Preview at a separate Supabase project (or a Supabase branch) instead. `vercel env pull .env.local` copies the Development values to your machine.
+
+## Tables and row level security
+
+Every table the browser can reach must have row level security (RLS) turned on, with policies that limit rows to their owner. The publishable key is public: RLS is what keeps one user's data away from another.
+
+Keep schema changes as migrations in this repository with the [Supabase CLI](https://supabase.com/docs/guides/local-development):
+
+```sh
+npx supabase init                 # once: creates supabase/
+npx supabase login
+npx supabase link --project-ref <project-ref>
+npx supabase migration new create_notes
+# edit supabase/migrations/<timestamp>_create_notes.sql, then:
+npx supabase db push
+```
+
+A starting pattern for user-owned rows:
+
+```sql
+create table public.notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  body text not null,
+  created_at timestamptz not null default now()
+);
+
+alter table public.notes enable row level security;
+
+create policy "Owners read their notes" on public.notes
+  for select to authenticated using ((select auth.uid()) = user_id);
+create policy "Owners add their notes" on public.notes
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "Owners change their notes" on public.notes
+  for update to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "Owners delete their notes" on public.notes
+  for delete to authenticated using ((select auth.uid()) = user_id);
+
+create index on public.notes (user_id);
+```
+
+Check the dashboard's **Advisors** after each migration. For typed queries, generate types with `npx supabase gen types typescript --linked > src/database.types.ts` and pass them to `createClient<Database>()`.
+
+For local development without the cloud project, `npx supabase start` runs the stack in Docker and prints a local URL (`http://127.0.0.1:54321`) and key for `.env.local`.
+
+## Native apps
+
+A Capacitor wrapper can keep this client. Add the app's deep-link scheme to the Supabase redirect URLs and handle the link in the app. An Expo/React Native app uses `@supabase/supabase-js` with its own storage adapter; see Supabase's React Native guide.

@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  authCallbackError,
+  authRedirectFrom,
+  isSecretKey,
+  supabaseConfigFrom,
+  withoutAuthParams,
+} from "../src/backend.ts";
+
+function fakeJwt(payload) {
+  const part = (value) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  return `${part({ alg: "HS256" })}.${part(payload)}.signature`;
+}
+
+test("the app runs without a backend when nothing is set", () => {
+  assert.equal(supabaseConfigFrom({}), null);
+  assert.equal(
+    supabaseConfigFrom({
+      VITE_SUPABASE_URL: " ",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "",
+    }),
+    null,
+  );
+});
+
+test("a complete config is accepted and normalized", () => {
+  assert.deepEqual(
+    supabaseConfigFrom({
+      VITE_SUPABASE_URL: "https://example.supabase.co/",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc",
+    }),
+    { url: "https://example.supabase.co", key: "sb_publishable_abc" },
+  );
+  assert.deepEqual(
+    supabaseConfigFrom({
+      VITE_SUPABASE_URL: "http://127.0.0.1:54321",
+      VITE_SUPABASE_ANON_KEY: fakeJwt({ role: "anon" }),
+    })?.url,
+    "http://127.0.0.1:54321",
+  );
+});
+
+test("half-set, insecure, or secret configs fail loudly", () => {
+  assert.throws(() =>
+    supabaseConfigFrom({ VITE_SUPABASE_URL: "https://example.supabase.co" }),
+  );
+  assert.throws(() =>
+    supabaseConfigFrom({ VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc" }),
+  );
+  assert.throws(() =>
+    supabaseConfigFrom({
+      VITE_SUPABASE_URL: "http://example.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc",
+    }),
+  );
+  assert.throws(() =>
+    supabaseConfigFrom({
+      VITE_SUPABASE_URL: "not a url",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc",
+    }),
+  );
+  for (const key of ["sb_secret_abc", fakeJwt({ role: "service_role" })]) {
+    assert.equal(isSecretKey(key), true);
+    assert.throws(
+      () =>
+        supabaseConfigFrom({
+          VITE_SUPABASE_URL: "https://example.supabase.co",
+          VITE_SUPABASE_PUBLISHABLE_KEY: key,
+        }),
+      /secret or service_role/,
+    );
+  }
+  assert.equal(isSecretKey(fakeJwt({ role: "anon" })), false);
+});
+
+test("magic links return to the account route and callback params are removed", () => {
+  assert.equal(
+    authRedirectFrom("https://app.example/base/?code=old#/app"),
+    "https://app.example/base/#/account",
+  );
+  assert.equal(
+    withoutAuthParams(
+      "https://app.example/?code=abc&sb_flow_id=x&keep=1#/account",
+    ),
+    "https://app.example/?keep=1#/account",
+  );
+  assert.equal(withoutAuthParams("https://app.example/#/account"), null);
+});
+
+test("a failed callback's error is reported", () => {
+  assert.equal(
+    authCallbackError(
+      "https://app.example/?error=access_denied&error_description=Link+expired#/account",
+    ),
+    "Link expired",
+  );
+  assert.match(
+    authCallbackError("https://app.example/?error=x") ?? "",
+    /new link/,
+  );
+  assert.equal(authCallbackError("https://app.example/?code=abc"), null);
+});

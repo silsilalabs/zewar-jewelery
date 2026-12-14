@@ -1,0 +1,123 @@
+/* Generated snapshot of @silsilalabs/ui v0.1.0. SHA-256: a1c941e5a1d37ade5fa1ad17f545595db2e1b92556b02501f5475e5b811665fa */
+/* Generated from tokens.json. Run npm run generate after changes. */
+
+:root {
+  --sl-amber: #F2B843;
+  --sl-font-ui: Inter,system-ui,"Segoe UI",Roboto,sans-serif;
+  --sl-radius-control: 12px;
+  --sl-radius-card: 16px;
+  --sl-radius-sheet: 24px;
+  --sl-space-1: 4px;
+  --sl-space-2: 8px;
+  --sl-space-3: 12px;
+  --sl-space-4: 16px;
+  --sl-space-5: 24px;
+  --sl-space-6: 32px;
+  --sl-type-display-size: 32px;
+  --sl-type-display-line: 36px;
+  --sl-type-title-size: 24px;
+  --sl-type-title-line: 30px;
+  --sl-type-section-size: 18px;
+  --sl-type-section-line: 24px;
+  --sl-type-body-size: 16px;
+  --sl-type-body-line: 24px;
+  --sl-type-label-size: 14px;
+  --sl-type-label-line: 20px;
+  --sl-touch-target-web: 44px;
+  --sl-canvas: #FBF7F1;
+  --sl-surface: #FFFFFF;
+  --sl-text: #251C28;
+  --sl-muted: #5D5261;
+  --sl-line: #DED6DF;
+  --sl-control-border: #88788A;
+  --sl-success-bg: #E4F4E8;
+  --sl-success-fg: #1B623D;
+  --sl-warning-bg: #FFF0CB;
+  --sl-warning-fg: #79500D;
+  --sl-danger-bg: #FBE4DF;
+  --sl-danger-fg: #9D332E;
+  --sl-info-bg: #EAF2FF;
+  --sl-info-fg: #325A91;
+  --sl-primary: var(--sl-text);
+  --sl-on-primary: var(--sl-canvas);
+  --sl-secondary: var(--sl-surface);
+  --sl-on-secondary: var(--sl-text);
+  --sl-icon-bg: var(--sl-text);
+}
+
+[data-theme="dark"] {
+  --sl-canvas: #17131A;
+  --sl-surface: #211B24;
+  --sl-text: #F7EFF8;
+  --sl-muted: #BFB3C2;
+  --sl-line: #3B303D;
+  --sl-control-border: #897C8D;
+  --sl-success-bg: #163625;
+  --sl-success-fg: #A9E0B9;
+  --sl-warning-bg: #392D16;
+  --sl-warning-fg: #F8CD74;
+  --sl-danger-bg: #451D21;
+  --sl-danger-fg: #FFB4AC;
+  --sl-info-bg: #192D45;
+  --sl-info-fg: #BAD4FC;
+}
+
+[data-brand="qadr"] {
+  --sl-icon-bg: #381442;
+  --sl-primary: #54245F;
+  --sl-on-primary: #FDF8F0;
+  --sl-secondary: #EADBED;
+  --sl-on-secondary: #302439;
+}
+
+[data-brand="qadr"][data-theme="dark"] {
+  --sl-primary: #E3B4EF;
+  --sl-on-primary: #2C1232;
+  --sl-secondary: #3C2743;
+  --sl-on-secondary: #F5E0F8;
+}
+
+[data-brand="sabr"] {
+  --sl-icon-bg: #073D36;
+  --sl-primary: #07564D;
+  --sl-on-primary: #FDF8F0;
+  --sl-secondary: #CBECE3;
+  --sl-on-secondary: #082F2A;
+}
+
+[data-brand="sabr"][data-theme="dark"] {
+  --sl-primary: #80D9C5;
+  --sl-on-primary: #062D27;
+  --sl-secondary: #193C36;
+  --sl-on-secondary: #CFF4E9;
+}
+
+[data-brand="future-cobalt"] {
+  --sl-icon-bg: #1C3868;
+  --sl-primary: #284A87;
+  --sl-on-primary: #FDF8F0;
+  --sl-secondary: #DCE7FF;
+  --sl-on-secondary: #192C52;
+}
+
+[data-brand="future-cobalt"][data-theme="dark"] {
+  --sl-primary: #ADC6FF;
+  --sl-on-primary: #132545;
+  --sl-secondary: #22385B;
+  --sl-on-secondary: #DFE9FE;
+}
+
+[data-brand="future-terracotta"] {
+  --sl-icon-bg: #682B21;
+  --sl-primary: #963E2D;
+  --sl-on-primary: #FDF8F0;
+  --sl-secondary: #F8DDD1;
+  --sl-on-secondary: #50281F;
+}
+
+[data-brand="future-terracotta"][data-theme="dark"] {
+  --sl-primary: #F5AA92;
+  --sl-on-primary: #431B14;
+  --sl-secondary: #512B23;
+  --sl-on-secondary: #FBE0D4;
+}

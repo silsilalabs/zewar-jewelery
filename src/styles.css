@@ -1,0 +1,123 @@
+:root {
+  font-family: var(--sl-font-ui);
+  color-scheme: light;
+  color: var(--sl-text);
+  background: var(--sl-canvas);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+}
+.wrap {
+  width: min(64rem, calc(100% - 2rem));
+  margin-inline: auto;
+}
+.page-header,
+.page-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.page-header {
+  justify-content: space-between;
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--sl-line);
+}
+.page-header a,
+.page-header button,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sl-touch-target-web);
+}
+.page-header a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+[aria-current="page"] {
+  font-weight: 700;
+}
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.content {
+  padding-block: clamp(2rem, 9vw, 6rem);
+}
+.content p {
+  max-width: 60ch;
+  color: var(--sl-muted);
+  line-height: 1.6;
+}
+.eyebrow {
+  font-weight: 600;
+}
+h1 {
+  font-size: clamp(2.25rem, 8vw, 4.5rem);
+  line-height: 1.08;
+  margin-block: 0.5em 0;
+}
+.panel {
+  background: var(--sl-surface);
+  border: 1px solid var(--sl-line);
+  border-radius: var(--sl-radius-card);
+  max-width: 48ch;
+  margin-block: 1.5rem;
+  padding: 1rem;
+}
+.panel h2 {
+  margin-block-start: 0;
+}
+.primary,
+button {
+  padding-inline: 1rem;
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--sl-radius-control);
+}
+.primary {
+  color: var(--sl-on-primary);
+  background: var(--sl-primary);
+  text-decoration: none;
+}
+.primary:focus-visible {
+  outline-color: var(--sl-text);
+}
+button {
+  border: 1px solid var(--sl-control-border);
+  background: var(--sl-surface);
+  color: inherit;
+  cursor: pointer;
+}
+.stack {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+label {
+  font-weight: 600;
+}
+input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--sl-touch-target-web);
+  padding-inline: 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--sl-canvas);
+  border: 1px solid var(--sl-control-border);
+  border-radius: var(--sl-radius-control);
+}
+button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.content [role="alert"] {
+  padding: 0.5rem 0.75rem;
+  color: var(--sl-danger-fg);
+  background: var(--sl-danger-bg);
+  border-radius: var(--sl-radius-control);
+}
