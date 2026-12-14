@@ -75,12 +75,15 @@ create trigger zewar_board_rates_touch before update on public.zewar_board_rates
   for each row execute function public.zewar_touch_updated_at();
 
 -- A photo row may only point at a piece of the same owner, and only 12 per piece.
+-- Locking the piece row first makes concurrent photo inserts for one piece take turns,
+-- so two of them can't both see 11 photos and both get in.
 create function public.zewar_check_photo() returns trigger
 language plpgsql set search_path = '' as $$
 begin
-  if not exists (
-    select 1 from public.zewar_pieces p where p.id = new.piece_id and p.user_id = new.user_id
-  ) then
+  perform 1 from public.zewar_pieces p
+    where p.id = new.piece_id and p.user_id = new.user_id
+    for update;
+  if not found then
     raise exception 'That piece belongs to someone else or does not exist.' using errcode = '42501';
   end if;
   if (select count(*) from public.zewar_piece_photos x where x.piece_id = new.piece_id and x.id <> new.id) >= 12 then
