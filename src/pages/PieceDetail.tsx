@@ -75,6 +75,13 @@ export function PieceDetail({
           ))}
         </ul>
       )}
+      {!v && piece.status === "owned" && (
+        <p className="muted">
+          There's no {piece.karat}K rate yet, so this piece isn't valued.
+          Refresh the live price or{" "}
+          <a href="#/rates">add your jeweller's {piece.karat}K rate</a>.
+        </p>
+      )}
       {v && rates.rates && piece.status === "owned" && (
         <section className="panel" aria-labelledby="value-title">
           <div className="panel-body">
@@ -98,7 +105,7 @@ export function PieceDetail({
             </div>
             <p className="small muted">
               {formatGrams(piece.goldWeightMg)} of {piece.karat}K at{" "}
-              {formatMoney(rateFor(rates.rates, piece.karat))} a gram
+              {formatMoney(rateFor(rates.rates, piece.karat) ?? 0)} a gram
               {piece.stonesValue
                 ? `, plus ${formatMoney(piece.stonesValue)} for stones`
                 : ""}

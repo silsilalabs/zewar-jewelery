@@ -37,6 +37,7 @@ export function PiecesPage({
         return -(Date.parse(p.purchaseDate ?? p.created) || 0);
       if (!r) return 0;
       const v = valuePiece(p, r);
+      if (!v) return Infinity;
       return sort === "value" ? -v.value : -v.gain;
     };
     return list.sort((a, b) => {
@@ -108,26 +109,33 @@ export function PiecesPage({
             const v = rates.rates ? valuePiece(piece, rates.rates) : null;
             return (
               <li key={piece.id}>
-                <a className="panel piece-card" href={`#/pieces/${piece.id}`}>
-                  <Photo
-                    store={pieces.store}
-                    id={piece.photoIds[0]}
-                    alt=""
-                    className="thumb"
-                  />
-                  <span className="piece-main">
-                    <span className="piece-name">{piece.name}</span>
-                    <span className="small muted">
-                      {PIECE_TYPES[piece.type]} · {piece.karat}K ·{" "}
-                      {formatGrams(piece.goldWeightMg)}
+                <a className="panel piece-link" href={`#/pieces/${piece.id}`}>
+                  <span className="panel-body piece-card">
+                    <Photo
+                      store={pieces.store}
+                      id={piece.photoIds[0]}
+                      alt=""
+                      className="thumb"
+                    />
+                    <span className="piece-main">
+                      <span className="piece-name">{piece.name}</span>
+                      <span className="small muted">
+                        {PIECE_TYPES[piece.type]} · {piece.karat}K ·{" "}
+                        {formatGrams(piece.goldWeightMg)}
+                      </span>
                     </span>
+                    {v && piece.status === "owned" && (
+                      <span className="piece-value">
+                        <Money fils={v.value} />
+                        <Gain fils={v.gain} ratio={v.gainRatio} />
+                      </span>
+                    )}
+                    {!v && rates.rates && piece.status === "owned" && (
+                      <span className="piece-value small muted">
+                        No {piece.karat}K rate yet
+                      </span>
+                    )}
                   </span>
-                  {v && piece.status === "owned" && (
-                    <span className="piece-value">
-                      <Money fils={v.value} />
-                      <Gain fils={v.gain} ratio={v.gainRatio} />
-                    </span>
-                  )}
                 </a>
               </li>
             );

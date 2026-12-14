@@ -88,7 +88,16 @@ function Summary({
               <span className="stat-value">{p.count}</span>
             </div>
           </div>
-          {p.breakEvenSpot !== null && spot > 0 && (
+          {p.unpriced > 0 && (
+            <p className="small warning-text">
+              {p.unpriced} {p.unpriced === 1 ? "piece isn't" : "pieces aren't"}{" "}
+              counted here because there's no{" "}
+              {p.missingKarats.map((k) => `${k}K`).join(" or ")} rate yet.{" "}
+              <a href="#/rates">Add your jeweller's rate</a> or refresh the live
+              price.
+            </p>
+          )}
+          {p.breakEvenSpot !== null && spot !== null && p.unpriced === 0 && (
             <p className="small muted">
               Your gold covers what you paid once fine gold reaches{" "}
               {formatMoney(p.breakEvenSpot)} a gram. Today it is{" "}
@@ -126,7 +135,11 @@ function Summary({
                     <td>{k.count}</td>
                     <td>{formatGrams(k.weightMg)}</td>
                     <td>
-                      <Money fils={k.value} />
+                      {k.value === null ? (
+                        <span className="muted">No rate yet</span>
+                      ) : (
+                        <Money fils={k.value} />
+                      )}
                     </td>
                   </tr>
                 ))}

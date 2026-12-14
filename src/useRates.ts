@@ -105,7 +105,7 @@ export function useRates(): RatesState {
   const hasManual = Object.keys(manual).length > 0;
   const rates: Rates | null =
     spot || hasManual
-      ? { spotFilsPerFineGram: spot?.filsPerFineGram ?? 0, manual }
+      ? { spotFilsPerFineGram: spot?.filsPerFineGram ?? null, manual }
       : null;
   return { spot, rates, manual, loading, error, refresh, setManual };
 }

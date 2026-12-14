@@ -135,6 +135,7 @@ export function PieceForm({
   const [photoIds, setPhotoIds] = useState<string[]>([]);
   const [problems, setProblems] = useState<Problems>({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   // Photos added in this visit are deleted again if the form is left without saving.
   const added = useRef<string[]>([]);
@@ -195,12 +196,20 @@ export function PieceForm({
       return;
     }
     setSaving(true);
-    // Photos removed while editing are deleted only once the edit is saved.
-    for (const old of [...base!.photoIds, ...added.current]) {
-      if (!photoIds.includes(old)) await pieces.store.removePhoto(old);
+    setSaveError(null);
+    try {
+      await pieces.save(result.piece);
+    } catch {
+      setSaving(false);
+      setSaveError("This piece couldn't be saved. Try again.");
+      return;
     }
-    await pieces.save(result.piece);
     saved.current = true;
+    // Photos removed while editing are deleted only after the edit is saved.
+    for (const old of [...base!.photoIds, ...added.current]) {
+      if (!photoIds.includes(old))
+        await pieces.store.removePhoto(old).catch(() => {});
+    }
     location.hash = `#/pieces/${result.piece.id}`;
   }
 
@@ -411,6 +420,7 @@ export function PieceForm({
             </p>
           </div>
         </section>
+        {saveError && <p role="alert">{saveError}</p>}
         <div className="form-actions">
           <button type="submit" className="primary" disabled={saving}>
             {saving ? "Saving…" : id ? "Save changes" : "Add piece"}
