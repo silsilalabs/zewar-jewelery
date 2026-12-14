@@ -566,3 +566,11 @@ thead th {
   margin: 0 0 1rem;
   padding-inline-start: 1.25rem;
 }
+
+/* A one-time code to type into another app: large, spaced, easy to copy by eye. */
+.link-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+  user-select: all;
+}

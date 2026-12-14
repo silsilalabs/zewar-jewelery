@@ -11,6 +11,7 @@ const BOB = "00000000-0000-4000-8000-00000000000b";
 const supabaseStandIns = `
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
@@ -337,4 +338,252 @@ test("the row the app writes for a piece is accepted and reads back the same", a
   assert.equal(back.makingCharges, 45000);
   assert.equal(back.heldAsSavings, true);
   assert.deepEqual(back.tags, ["wedding"]);
+});
+
+// Zewar's edge function runs as service_role.
+async function asServer(db, sql, params = []) {
+  await db.exec("reset role; set role service_role");
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.exec("reset role");
+  }
+}
+
+const TOKEN_HASH = "a".repeat(64);
+const OTHER_HASH = "b".repeat(64);
+
+async function newCode(db, user) {
+  const { rows } = await as(
+    db,
+    user,
+    "select public.zewar_create_link_code() as code",
+  );
+  return rows[0].code;
+}
+
+async function exchange(db, code, hash = TOKEN_HASH) {
+  const { rows } = await asServer(
+    db,
+    "select public.zewar_exchange_link_code($1, $2) as link",
+    [code, hash],
+  );
+  return rows[0].link;
+}
+
+test("a link code is shaped for typing and works once", async () => {
+  const db = await database();
+  const code = await newCode(db, ALICE);
+  assert.match(
+    code,
+    /^ZW-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/,
+  );
+  // Typed in lower case with spaces, it still works.
+  const link = await exchange(db, code.toLowerCase().replaceAll("-", " "));
+  assert.ok(link);
+  await assert.rejects(
+    exchange(db, code, OTHER_HASH),
+    /expired or was already used/,
+  );
+  const owner = await asServer(
+    db,
+    "select * from public.zewar_link_owner($1)",
+    [TOKEN_HASH],
+  );
+  assert.equal(owner.rows[0].user_id, ALICE);
+  assert.equal(owner.rows[0].can_import, true);
+});
+
+test("a code stops working after five wrong secrets", async () => {
+  const db = await database();
+  const code = await newCode(db, ALICE);
+  const wrong =
+    code.slice(0, 8) + (code.slice(8, 9) === "Z" ? "Y" : "Z") + code.slice(9);
+  for (let i = 0; i < 5; i += 1) assert.equal(await exchange(db, wrong), null);
+  await assert.rejects(exchange(db, code), /expired or was already used/);
+});
+
+test("browsers can't trade codes, read token hashes or call the server functions", async () => {
+  const db = await database();
+  const code = await newCode(db, ALICE);
+  await assert.rejects(
+    as(db, ALICE, "select public.zewar_exchange_link_code($1, $2)", [
+      code,
+      TOKEN_HASH,
+    ]),
+  );
+  await assert.rejects(as(db, ALICE, "select * from public.zewar_link_codes"));
+  await exchange(db, code);
+  await assert.rejects(
+    as(db, ALICE, "select token_hash from public.zewar_links"),
+  );
+  const mine = await as(
+    db,
+    ALICE,
+    "select id, revoked_at from public.zewar_links",
+  );
+  assert.equal(mine.rows.length, 1);
+  assert.equal(
+    (await as(db, BOB, "select id from public.zewar_links")).rows.length,
+    0,
+  );
+  await assert.rejects(
+    as(db, ALICE, "select * from public.zewar_link_holdings($1)", [TOKEN_HASH]),
+  );
+  await assert.rejects(as(db, null, "select public.zewar_create_link_code()"));
+});
+
+test("the summary holds only totals for owned pieces, by metal and purity", async () => {
+  const db = await database();
+  await as(db, ALICE, insertPiece, ["Ring"]);
+  await as(db, ALICE, insertPiece, ["Another ring"]);
+  await as(
+    db,
+    ALICE,
+    `insert into public.zewar_pieces (name, fineness, weight_mg, status, sold_price)
+      values ('Sold chain', 916, 5000, 'sold', 100)`,
+  );
+  await as(db, BOB, insertPiece, ["Bob's ring"]);
+  await exchange(db, await newCode(db, ALICE));
+  const { rows } = await asServer(
+    db,
+    "select * from public.zewar_link_holdings($1)",
+    [TOKEN_HASH],
+  );
+  assert.deepEqual(Object.keys(rows[0]).sort(), [
+    "fineness",
+    "metal",
+    "piece_count",
+    "price_paid",
+    "stones_value",
+    "weight_mg",
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].piece_count, 2);
+  assert.equal(Number(rows[0].weight_mg), 20000);
+  assert.equal(Number(rows[0].price_paid), 600000);
+});
+
+test("Sifr's holdings are added once each, and the answer lists them", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE));
+  const holdings = JSON.stringify([
+    {
+      id: "h1",
+      name: "Bangle",
+      metal: "gold",
+      fineness: 916,
+      weightMg: 20000,
+      costFils: 500000,
+    },
+    {
+      id: "h2",
+      name: "",
+      metal: "silver",
+      fineness: 925,
+      weightMg: 31103,
+      costFils: null,
+    },
+  ]);
+  const call = "select public.zewar_link_import($1, $2::jsonb) as ids";
+  const first = await asServer(db, call, [TOKEN_HASH, holdings]);
+  assert.deepEqual(first.rows[0].ids.sort(), ["h1", "h2"]);
+  const again = await asServer(db, call, [TOKEN_HASH, holdings]);
+  assert.deepEqual(again.rows[0].ids.sort(), ["h1", "h2"]);
+  const pieces = await as(
+    db,
+    ALICE,
+    "select name, price_paid from public.zewar_pieces order by name",
+  );
+  assert.deepEqual(
+    pieces.rows.map((r) => [r.name, Number(r.price_paid)]),
+    [
+      ["Bangle", 500000],
+      ["From Sifr", 0],
+    ],
+  );
+});
+
+test("a new link replaces the old one, and a revoked token does nothing", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE), TOKEN_HASH);
+  await exchange(db, await newCode(db, ALICE), OTHER_HASH);
+  const owner = (hash) =>
+    asServer(db, "select * from public.zewar_link_owner($1)", [hash]);
+  assert.equal((await owner(TOKEN_HASH)).rows.length, 0);
+  assert.equal((await owner(OTHER_HASH)).rows.length, 1);
+  await asServer(db, "select public.zewar_link_revoke($1)", [OTHER_HASH]);
+  assert.equal((await owner(OTHER_HASH)).rows.length, 0);
+  await assert.rejects(
+    asServer(db, "select public.zewar_link_import($1, '[]'::jsonb)", [
+      OTHER_HASH,
+    ]),
+    /no longer add pieces/,
+  );
+});
+
+test("people end only their own links from Zewar", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE));
+  const { rows } = await as(db, ALICE, "select id from public.zewar_links");
+  await as(db, BOB, "select public.zewar_revoke_link($1)", [rows[0].id]);
+  assert.equal(
+    (
+      await asServer(db, "select * from public.zewar_link_owner($1)", [
+        TOKEN_HASH,
+      ])
+    ).rows.length,
+    1,
+  );
+  await as(db, ALICE, "select public.zewar_revoke_link($1)", [rows[0].id]);
+  assert.equal(
+    (
+      await asServer(db, "select * from public.zewar_link_owner($1)", [
+        TOKEN_HASH,
+      ])
+    ).rows.length,
+    0,
+  );
+});
+
+test("a holding without an id adds nothing at all", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE));
+  const call = "select public.zewar_link_import($1, $2::jsonb) as ids";
+  const good = {
+    id: "h1",
+    name: "Ring",
+    metal: "gold",
+    fineness: 750,
+    weightMg: 4000,
+  };
+  for (const bad of [
+    { ...good, id: undefined },
+    { ...good, id: null },
+    { ...good, id: " " },
+    { ...good, id: 7 },
+  ]) {
+    await assert.rejects(
+      asServer(db, call, [TOKEN_HASH, JSON.stringify([good, bad])]),
+      /needs an id/,
+    );
+  }
+  const pieces = await as(
+    db,
+    ALICE,
+    "select count(*)::int as n from public.zewar_pieces",
+  );
+  assert.equal(pieces.rows[0].n, 0);
+});
+
+test("only one link to Sifr can be live at a time", async () => {
+  const db = await database();
+  await exchange(db, await newCode(db, ALICE));
+  await assert.rejects(
+    db.query(
+      "insert into public.zewar_links (user_id, token_hash) values ($1, $2)",
+      [ALICE, OTHER_HASH],
+    ),
+    /duplicate key|unique/,
+  );
 });

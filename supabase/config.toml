@@ -1,0 +1,6 @@
+# `supabase functions deploy` reads these per-function settings.
+project_id = "zewar"
+
+# Called only by Sifr's server; it checks a one-time code or the link token itself.
+[functions.sifr]
+verify_jwt = false
