@@ -156,7 +156,7 @@ body {
   place-items: center;
   flex: none;
   border-radius: 999px;
-  background: var(--sl-icon-bg);
+  background: var(--sl-primary);
   color: var(--sl-on-primary);
   font-weight: 700;
   font-size: 0.875rem;
