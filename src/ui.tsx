@@ -1,6 +1,21 @@
 import { useEffect, useState } from "react";
+import { Card } from "@silsilalabs/ui";
+import type { CardProps } from "@silsilalabs/ui";
 import { formatMoney, formatPercent } from "./metals.ts";
 import type { PieceStore } from "./store.ts";
+
+/** Domain card wrapping `@silsilalabs/ui` Card without copying library styles. */
+export function PieceCard({ className, ...props }: CardProps) {
+  return (
+    <Card
+      as="div"
+      interactive
+      padding="4"
+      className={className ? `piece-card ${className}` : "piece-card"}
+      {...props}
+    />
+  );
+}
 
 export function Money({ fils }: { fils: number }) {
   return <span className="money">{formatMoney(fils)}</span>;

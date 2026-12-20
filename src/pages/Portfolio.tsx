@@ -1,5 +1,17 @@
 import { Plus } from "lucide-react";
 import {
+  Alert,
+  Button,
+  EmptyState,
+  Inline,
+  Panel,
+  PanelBleed,
+  PanelBody,
+  PanelHeading,
+  Spinner,
+  Text,
+} from "@silsilalabs/ui";
+import {
   METAL_NAMES,
   formatGrams,
   formatMoney,
@@ -33,28 +45,38 @@ export function PortfolioPage({
           Add a piece
         </a>
       </div>
-      {pieces.error && <p role="alert">{pieces.error}</p>}
+      {pieces.error && <Alert tone="danger">{pieces.error}</Alert>}
       {list === null ? (
-        <p role="status">Loading your pieces…</p>
+        <Inline gap="3" align="center" role="status">
+          <Spinner size="sm" decorative />
+          <Text tone="muted">Loading your pieces…</Text>
+        </Inline>
       ) : list.length === 0 ? (
-        <section className="panel empty" aria-labelledby="empty-title">
-          <div className="panel-body">
-            <h2 id="empty-title">Add your first piece</h2>
-            <p>
-              Enter a piece's metal, purity, weight and what you paid, and Zewar
-              shows what it's worth at today's rate. It's saved in your account.
-            </p>
-            <a className="primary" href="#/pieces/new">
-              Add a piece
-            </a>
-          </div>
-        </section>
+        <Panel className="empty" aria-labelledby="empty-title">
+          <PanelBody>
+            <EmptyState
+              title={<span id="empty-title">Add your first piece</span>}
+              description="Enter a piece's metal, purity, weight and what you paid, and Zewar shows what it's worth at today's rate. It's saved in your account."
+              action={
+                <Button
+                  variant="primary"
+                  leadingIcon={Plus}
+                  onClick={() => {
+                    location.hash = "#/pieces/new";
+                  }}
+                >
+                  Add a piece
+                </Button>
+              }
+            />
+          </PanelBody>
+        </Panel>
       ) : rates.rates ? (
         <Summary pieces={pieces} rates={rates} />
       ) : (
-        <p className="muted">
+        <Text tone="muted">
           Your pieces are saved. Values show once a metal price is known.
-        </p>
+        </Text>
       )}
       <RatesStrip rates={rates} />
     </div>
@@ -72,8 +94,8 @@ function Summary({
   const live = p.breakEven ? rates.rates!.spot[p.breakEven.metal] : undefined;
   return (
     <>
-      <section className="panel" aria-labelledby="worth-title">
-        <div className="panel-body">
+      <Panel aria-labelledby="worth-title">
+        <PanelBody>
           <h2 id="worth-title" className="sr-only">
             Worth today
           </h2>
@@ -118,15 +140,15 @@ function Summary({
               and premiums, which shops don't usually buy back.
             </p>
           )}
-        </div>
-      </section>
+        </PanelBody>
+      </Panel>
       {p.byMetal.length > 0 && (
-        <section className="panel" aria-labelledby="metal-title">
-          <div className="panel-heading">
-            <h2 id="metal-title">By metal</h2>
-            <a href="#/pieces">All pieces</a>
-          </div>
-          <div className="panel-bleed">
+        <Panel aria-labelledby="metal-title">
+          <PanelHeading
+            title={<span id="metal-title">By metal</span>}
+            actions={<a href="#/pieces">All pieces</a>}
+          />
+          <PanelBleed>
             <table>
               <thead>
                 <tr>
@@ -169,21 +191,21 @@ function Summary({
                 </tbody>
               ))}
             </table>
-          </div>
-        </section>
+          </PanelBleed>
+        </Panel>
       )}
       {p.realized.count > 0 && (
-        <section className="panel" aria-labelledby="sold-title">
-          <div className="panel-body">
-            <h2 id="sold-title">Sold</h2>
+        <Panel aria-labelledby="sold-title">
+          <PanelHeading title={<span id="sold-title">Sold</span>} />
+          <PanelBody>
             <p>
               {p.realized.count} {p.realized.count === 1 ? "piece" : "pieces"}{" "}
               sold for <Money fils={p.realized.proceeds} /> against{" "}
               <Money fils={p.realized.cost} /> paid:{" "}
               <Gain fils={p.realized.gain} ratio={null} />.
             </p>
-          </div>
-        </section>
+          </PanelBody>
+        </Panel>
       )}
     </>
   );

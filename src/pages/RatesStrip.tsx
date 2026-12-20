@@ -1,3 +1,4 @@
+import { Button, Panel, PanelBody, PanelHeading } from "@silsilalabs/ui";
 import {
   METAL_NAMES,
   METALS,
@@ -13,14 +14,21 @@ import { timeAgo } from "../ui.tsx";
 export function RatesStrip({ rates }: { rates: RatesState }) {
   const { spot, error, loading, refresh } = rates;
   return (
-    <section className="panel rates" aria-labelledby="rates-title">
-      <div className="panel-heading">
-        <h2 id="rates-title">Today's rates</h2>
-        <button type="button" onClick={refresh} disabled={loading}>
-          {loading ? "Checking…" : "Refresh"}
-        </button>
-      </div>
-      <div className="panel-body">
+    <Panel className="rates" aria-labelledby="rates-title">
+      <PanelHeading
+        title={<span id="rates-title">Today's rates</span>}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={loading}
+            onClick={refresh}
+          >
+            {loading ? "Checking…" : "Refresh"}
+          </Button>
+        }
+      />
+      <PanelBody>
         {rates.rates ? (
           METALS.map((metal) => (
             <div key={metal} className="rate-metal">
@@ -65,7 +73,7 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
           {error && <span className="warning-text">{error} </span>}
           <a href="#/rates">Use your own shop's rates</a>
         </p>
-      </div>
-    </section>
+      </PanelBody>
+    </Panel>
   );
 }

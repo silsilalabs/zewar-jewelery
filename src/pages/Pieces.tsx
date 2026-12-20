@@ -1,18 +1,25 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
+import {
+  EmptyState,
+  Inline,
+  SegmentedControl,
+  Spinner,
+  Text,
+} from "@silsilalabs/ui";
 import { formatGrams, isBullion, standardName, valuePiece } from "../metals.ts";
 import type { Piece, Status } from "../metals.ts";
 import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { Kind, PieceSort } from "../pieces.ts";
+import type { PiecesState } from "../usePieces.ts";
+import type { RatesState } from "../useRates.ts";
+import { Gain, Money, Photo, PieceCard } from "../ui.tsx";
 
 const KINDS: Record<Kind, string> = {
   all: "Everything",
   jewellery: "Jewellery",
   bullion: "Coins and bars",
 };
-import type { PiecesState } from "../usePieces.ts";
-import type { RatesState } from "../useRates.ts";
-import { Gain, Money, Photo } from "../ui.tsx";
 
 const SORTS: Record<PieceSort, string> = {
   newest: "Newest first",
@@ -82,19 +89,15 @@ export function PiecesPage({
             placeholder="Name, shop, metal, karat or tag"
           />
         </label>
-        <div className="segmented" role="group" aria-label="Show">
-          {(Object.keys(STATUSES) as Status[]).map((s) => (
-            <button
-              key={s}
-              type="button"
-              className="segmented-btn"
-              aria-pressed={status === s}
-              onClick={() => setStatus(s)}
-            >
-              {STATUSES[s]}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Show"
+          value={status}
+          onChange={(next) => setStatus(next as Status)}
+          options={(Object.keys(STATUSES) as Status[]).map((s) => ({
+            value: s,
+            label: STATUSES[s],
+          }))}
+        />
         <label className="field">
           <span>Kind</span>
           <select
@@ -123,25 +126,31 @@ export function PiecesPage({
         </label>
       </div>
       {pieces.pieces === null ? (
-        <p role="status">Loading your pieces…</p>
+        <Inline gap="3" align="center" role="status">
+          <Spinner size="sm" decorative />
+          <Text tone="muted">Loading your pieces…</Text>
+        </Inline>
       ) : shown.length === 0 ? (
-        <p className="muted">
-          {query
-            ? "No pieces match that search."
-            : kind === "bullion"
-              ? `No ${STATUSES[status].toLowerCase()} coins or bars.`
-              : kind === "jewellery"
-                ? `No ${STATUSES[status].toLowerCase()} jewellery.`
-                : `No ${STATUSES[status].toLowerCase()} pieces.`}
-        </p>
+        <EmptyState
+          variant={query ? "no-results" : "default"}
+          description={
+            query
+              ? "No pieces match that search."
+              : kind === "bullion"
+                ? `No ${STATUSES[status].toLowerCase()} coins or bars.`
+                : kind === "jewellery"
+                  ? `No ${STATUSES[status].toLowerCase()} jewellery.`
+                  : `No ${STATUSES[status].toLowerCase()} pieces.`
+          }
+        />
       ) : (
         <ul className="piece-list">
           {shown.map((piece) => {
             const v = rates.rates ? valuePiece(piece, rates.rates) : null;
             return (
               <li key={piece.id}>
-                <a className="panel piece-link" href={`#/pieces/${piece.id}`}>
-                  <span className="panel-body piece-card">
+                <a className="piece-link" href={`#/pieces/${piece.id}`}>
+                  <PieceCard>
                     <Photo
                       store={pieces.store}
                       id={piece.photoIds[0]}
@@ -167,7 +176,7 @@ export function PiecesPage({
                         No {standardName(piece.metal, piece.fineness)} rate yet
                       </span>
                     )}
-                  </span>
+                  </PieceCard>
                 </a>
               </li>
             );

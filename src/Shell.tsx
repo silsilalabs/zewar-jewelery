@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { IconButton, Sheet } from "@silsilalabs/ui";
 import {
   Gem,
   HandCoins,
@@ -11,7 +12,6 @@ import {
   Sun,
   TrendingUp,
   User,
-  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import brandIcon from "../brand/logo/zewar.svg";
@@ -128,15 +128,15 @@ function ThemeButton({
   const next = theme === "light" ? "dark" : "light";
   const Icon = theme === "light" ? Moon : Sun;
   return (
-    <button
-      type="button"
-      className="icon-button"
-      aria-label={`Use the ${next} theme`}
+    <IconButton
+      icon={Icon}
+      label={`Use the ${next} theme`}
       title={`Use the ${next} theme`}
+      variant="ghost"
+      size="sm"
+      className="icon-button"
       onClick={onToggle}
-    >
-      <Icon size={18} aria-hidden />
-    </button>
+    />
   );
 }
 
@@ -288,13 +288,6 @@ function MobileNav({
   onSignOut: () => void;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
-  const sheet = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const dialog = sheet.current;
-    if (!moreOpen || !dialog) return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, [moreOpen]);
   const moreActive = MORE_ROUTES.includes(route.name);
   const close = () => setMoreOpen(false);
   const next = theme === "light" ? "dark" : "light";
@@ -327,74 +320,54 @@ function MobileNav({
           <span>More</span>
         </button>
       </nav>
-      {moreOpen && (
-        <dialog
-          ref={sheet}
-          className="sheet-backdrop"
-          aria-label="More"
-          onCancel={close}
-          onClick={close}
-        >
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-handle" aria-hidden="true" />
-            <div className="sheet-head">
-              <Avatar who={who} size={40} />
-              <div className="sheet-title">
-                <span className="sidebar-label">{who.status}</span>
-                <h3>{who.name}</h3>
-              </div>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Close"
-                onClick={close}
-              >
-                <X size={18} aria-hidden />
-              </button>
-            </div>
-            <div className="sheet-list">
-              <a
-                className="sheet-row"
-                href={hrefFor({ name: "account" })}
-                onClick={close}
-              >
-                <User size={18} aria-hidden />
-                <span>Account</span>
-              </a>
-              <a
-                className="sheet-row"
-                href={hrefFor({ name: "settings" })}
-                onClick={close}
-              >
-                <SettingsIcon size={18} aria-hidden />
-                <span>Settings</span>
-              </a>
-              <button
-                type="button"
-                className="sheet-row"
-                onClick={() => {
-                  onToggleTheme();
-                  close();
-                }}
-              >
-                <ThemeIcon size={18} aria-hidden />
-                <span>Use the {next} theme</span>
-              </button>
-              <button
-                type="button"
-                className="sheet-row is-danger"
-                onClick={() => {
-                  close();
-                  onSignOut();
-                }}
-              >
-                <LogOut size={18} aria-hidden />
-                <span>{who.signOutLabel}</span>
-              </button>
-            </div>
-          </div>
-        </dialog>
-      )}
+      <Sheet
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+        title={who.name}
+        description={who.status}
+        size="sm"
+      >
+        <div className="sheet-list">
+          <a
+            className="sheet-row"
+            href={hrefFor({ name: "account" })}
+            onClick={close}
+          >
+            <User size={18} aria-hidden />
+            <span>Account</span>
+          </a>
+          <a
+            className="sheet-row"
+            href={hrefFor({ name: "settings" })}
+            onClick={close}
+          >
+            <SettingsIcon size={18} aria-hidden />
+            <span>Settings</span>
+          </a>
+          <button
+            type="button"
+            className="sheet-row"
+            onClick={() => {
+              onToggleTheme();
+              close();
+            }}
+          >
+            <ThemeIcon size={18} aria-hidden />
+            <span>Use the {next} theme</span>
+          </button>
+          <button
+            type="button"
+            className="sheet-row is-danger"
+            onClick={() => {
+              close();
+              onSignOut();
+            }}
+          >
+            <LogOut size={18} aria-hidden />
+            <span>{who.signOutLabel}</span>
+          </button>
+        </div>
+      </Sheet>
     </>
   );
 }

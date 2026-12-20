@@ -1,5 +1,7 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import "@silsilalabs/ui/styles.css";
+import { Banner, Button, ThemeProvider } from "@silsilalabs/ui";
 import {
   AccountPage,
   AuthScreen,
@@ -26,7 +28,6 @@ import { PortfolioPage } from "./pages/Portfolio.tsx";
 import { RatesPage } from "./pages/RatesPage.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { ZakatPage } from "./pages/ZakatPage.tsx";
-import "./silsila-tokens.css";
 import "../brand/theme.css";
 import "./styles.css";
 
@@ -110,8 +111,6 @@ function App() {
     }
   }, [route]);
   useEffect(() => {
-    document.documentElement.dataset.brand = product.brand;
-    document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem(product.themeStorageKey, theme);
     } catch {
@@ -136,13 +135,14 @@ function App() {
     location.hash = hrefFor({ name: "landing" });
   }
 
-  // Signed out and not in the demo, every address shows the sign-in screen.
+  let content;
   if (!auth.session && !demo) {
+    // Signed out and not in the demo, every address shows the sign-in screen.
     const reason =
       route.name === "landing" || route.name === "account"
         ? undefined
         : `Sign in to see your collection. ${product.name} keeps your pieces in your account.`;
-    return (
+    content = (
       <AuthScreen
         {...auth}
         reason={reason}
@@ -151,97 +151,110 @@ function App() {
         onDemo={startDemo}
       />
     );
-  }
+  } else {
+    const session = auth.session ?? null;
+    let page;
+    switch (route.name) {
+      case "pieces":
+        page = <PiecesPage pieces={pieces} rates={rates} />;
+        break;
+      case "new":
+        page = <PieceForm key="new" id={null} pieces={pieces} />;
+        break;
+      case "edit":
+        page = <PieceForm key={route.id} id={route.id} pieces={pieces} />;
+        break;
+      case "piece":
+        page = <PieceDetail id={route.id} pieces={pieces} rates={rates} />;
+        break;
+      case "rates":
+        page = <RatesPage rates={rates} />;
+        break;
+      case "zakat":
+        page = (
+          <ZakatPage
+            key={demo ? "demo" : "account"}
+            pieces={pieces}
+            rates={rates}
+            demo={demo !== null}
+          />
+        );
+        break;
+      case "account":
+        page = !session ? (
+          <DemoAccountPage onLeave={leaveDemo} />
+        ) : (
+          <AccountPage session={session} onSignOut={signOut}>
+            {/* These read and write the account, so they wait for a ready store. */}
+            {choice.store && (
+              <>
+                <MovePanel pieces={pieces} />
+                <ConnectedApps session={session} />
+              </>
+            )}
+          </AccountPage>
+        );
+        break;
+      case "settings":
+        page = (
+          <SettingsPage theme={theme} onTheme={setTheme}>
+            {(demo ?? choice.store) && <DataPanel pieces={pieces} />}
+          </SettingsPage>
+        );
+        break;
+      default:
+        page = <PortfolioPage pieces={pieces} rates={rates} />;
+    }
 
-  const session = auth.session ?? null;
-  let page;
-  switch (route.name) {
-    case "pieces":
-      page = <PiecesPage pieces={pieces} rates={rates} />;
-      break;
-    case "new":
-      page = <PieceForm key="new" id={null} pieces={pieces} />;
-      break;
-    case "edit":
-      page = <PieceForm key={route.id} id={route.id} pieces={pieces} />;
-      break;
-    case "piece":
-      page = <PieceDetail id={route.id} pieces={pieces} rates={rates} />;
-      break;
-    case "rates":
-      page = <RatesPage rates={rates} />;
-      break;
-    case "zakat":
-      page = (
-        <ZakatPage
-          key={demo ? "demo" : "account"}
-          pieces={pieces}
-          rates={rates}
-          demo={demo !== null}
-        />
-      );
-      break;
-    case "account":
-      page = !session ? (
-        <DemoAccountPage onLeave={leaveDemo} />
-      ) : (
-        <AccountPage session={session} onSignOut={signOut}>
-          {/* These read and write the account, so they wait for a ready store. */}
-          {choice.store && (
-            <>
-              <MovePanel pieces={pieces} />
-              <ConnectedApps session={session} />
-            </>
-          )}
-        </AccountPage>
-      );
-      break;
-    case "settings":
-      page = (
-        <SettingsPage theme={theme} onTheme={setTheme}>
-          {(demo ?? choice.store) && <DataPanel pieces={pieces} />}
-        </SettingsPage>
-      );
-      break;
-    default:
-      page = <PortfolioPage pieces={pieces} rates={rates} />;
+    content = (
+      <>
+        <a
+          className="skip-link"
+          href="#page-title"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("page-title")?.focus();
+          }}
+        >
+          Skip to content
+        </a>
+        <Shell
+          route={route}
+          title={titles[route.name] || titles.portfolio}
+          who={session ? whoFor(session.user.email) : DEMO_WHO}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onSignOut={session ? signOut : leaveDemo}
+          banner={
+            session ? undefined : (
+              <Banner
+                tone="info"
+                className="demo-banner"
+                action={
+                  <Button variant="secondary" size="sm" onClick={leaveDemo}>
+                    Sign in to save
+                  </Button>
+                }
+              >
+                You're exploring sample pieces. Changes last until you leave.
+              </Banner>
+            )
+          }
+        >
+          {page}
+        </Shell>
+      </>
+    );
   }
 
   return (
-    <>
-      <a
-        className="skip-link"
-        href="#page-title"
-        onClick={(e) => {
-          e.preventDefault();
-          document.getElementById("page-title")?.focus();
-        }}
-      >
-        Skip to content
-      </a>
-      <Shell
-        route={route}
-        title={titles[route.name] || titles.portfolio}
-        who={session ? whoFor(session.user.email) : DEMO_WHO}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onSignOut={session ? signOut : leaveDemo}
-        banner={
-          session ? undefined : (
-            <div className="demo-banner" role="note">
-              <p>
-                You're exploring sample pieces. Changes last until you leave.
-              </p>
-              <button type="button" onClick={leaveDemo}>
-                Sign in to save
-              </button>
-            </div>
-          )
-        }
-      >
-        {page}
-      </Shell>
-    </>
+    <ThemeProvider
+      brand="zewar"
+      theme={theme}
+      messages={{ app: product.name, appFull: product.fullName }}
+    >
+      {content}
+    </ThemeProvider>
   );
 }
 
