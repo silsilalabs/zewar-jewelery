@@ -1,26 +1,11 @@
 /*
- * Zewar's palette, from the Zewar brand kit (Sapphire Signet: midnight sapphire and porcelain).
- * The shared Silsila tokens load first (src/silsila-tokens.css); these values override
- * them for data-brand="zewar". Edit here to change Zewar's colours.
+ * Zewar-specific domain tokens layered over `@silsilalabs/ui/styles.css` (`data-brand="zewar"`).
  *
- * Sapphire is for identity and controls, never financial status. Gains and losses use the
- * shared status green and red. Amber (--sl-highlight) is decorative only: never text, a
- * trend colour or the only cue.
+ * Shared Sapphire Signet brand colours (`--sl-primary`, `--sl-secondary`, `--sl-icon-bg`,
+ * `--sl-highlight`, surfaces, status colours, typography, spacing, and radii) come from
+ * `@silsilalabs/tokens` via `@silsilalabs/ui/styles.css`.
  */
 [data-brand="zewar"] {
-  --sl-icon-bg: #172d50;
-  --sl-primary: #294c80;
-  --sl-on-primary: #fdf8f0;
-  --sl-secondary: #e5ecf7;
-  --sl-on-secondary: #213756;
-  --sl-highlight: #f2b843;
   --zw-gain: var(--sl-success-fg);
   --zw-loss: var(--sl-danger-fg);
-}
-
-[data-brand="zewar"][data-theme="dark"] {
-  --sl-primary: #aec9f3;
-  --sl-on-primary: #142540;
-  --sl-secondary: #223957;
-  --sl-on-secondary: #e1edff;
 }

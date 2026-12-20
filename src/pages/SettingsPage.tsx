@@ -1,4 +1,10 @@
 import type { ReactNode } from "react";
+import {
+  Panel,
+  PanelBody,
+  PanelHeading,
+  SegmentedControl,
+} from "@silsilalabs/ui";
 import { product } from "../product.ts";
 import type { Theme } from "../settings.ts";
 
@@ -21,26 +27,20 @@ export function SettingsPage({
           <p>How {product.name} looks, and a copy of your collection.</p>
         </div>
       </div>
-      <section className="panel" aria-labelledby="appearance-title">
-        <div className="panel-heading">
-          <h2 id="appearance-title">Appearance</h2>
-        </div>
-        <div className="panel-body">
-          <div className="segmented" role="group" aria-label="Theme">
-            {(["light", "dark"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                className="segmented-btn"
-                aria-pressed={theme === option}
-                onClick={() => onTheme(option)}
-              >
-                {option === "light" ? "Light" : "Dark"}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
+      <Panel aria-labelledby="appearance-title">
+        <PanelHeading title={<span id="appearance-title">Appearance</span>} />
+        <PanelBody>
+          <SegmentedControl
+            aria-label="Theme"
+            value={theme}
+            onChange={(next) => onTheme(next as Theme)}
+            options={[
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ]}
+          />
+        </PanelBody>
+      </Panel>
       {children}
     </div>
   );

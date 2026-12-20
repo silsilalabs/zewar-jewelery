@@ -1,6 +1,19 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
+import {
+  Alert,
+  Button,
+  Inline,
+  LoginForm,
+  Panel,
+  PanelBody,
+  PanelFooter,
+  PanelHeading,
+  Spinner,
+  Text,
+} from "@silsilalabs/ui";
+import type { LoginSubmission } from "@silsilalabs/ui";
 import {
   authCallbackError,
   authRedirectFrom,
@@ -9,8 +22,7 @@ import {
 } from "./backend.ts";
 import { getSupabase, supabaseConfig } from "./supabase.ts";
 import { product } from "./product.ts";
-import type { ReactNode } from "react";
-import { ArrowRight, ChartLine, Gem, HandCoins } from "lucide-react";
+import { ArrowRight, ChartLine, Gem, HandCoins, LogOut } from "lucide-react";
 import brandIcon from "../brand/logo/zewar.svg";
 import googleMark from "./assets/google.svg";
 import type { Theme } from "./settings.ts";
@@ -84,7 +96,13 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-function SignInForm({ callbackError }: { callbackError: string | null }) {
+function SignInForm({
+  callbackError,
+  subtitle,
+}: {
+  callbackError: string | null;
+  subtitle: string;
+}) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [google, setGoogle] = useState(false);
   const pending = getSupabase();
@@ -114,12 +132,8 @@ function SignInForm({ callbackError }: { callbackError: string | null }) {
     if (error) setStatus({ kind: "error", message: error.message });
   }
 
-  async function signIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function signIn({ email }: LoginSubmission) {
     if (!pending) return;
-    const email = String(new FormData(event.currentTarget).get("email") ?? "")
-      .trim()
-      .toLowerCase();
     setStatus({ kind: "sending" });
     const supabase = await pending;
     const { error } = await supabase.auth.signInWithOtp({
@@ -133,54 +147,40 @@ function SignInForm({ callbackError }: { callbackError: string | null }) {
     );
   }
 
+  const errorMessage =
+    status.kind === "error"
+      ? status.message
+      : status.kind === "idle"
+        ? callbackError
+        : null;
+
   return (
-    <>
-      {google && (
-        <>
-          <button
-            type="button"
+    <LoginForm
+      mode="magic-link"
+      title={<span id="account-status">Sign in</span>}
+      subtitle={subtitle}
+      loading={status.kind === "sending"}
+      error={errorMessage}
+      linkSentTo={status.kind === "sent" ? status.email : null}
+      onResetLinkSent={() => setStatus({ kind: "idle" })}
+      onSubmit={signIn}
+      googleSlot={
+        google ? (
+          <Button
+            variant="secondary"
+            fullWidth
             className="google-button"
-            onClick={signInWithGoogle}
-            disabled={status.kind === "google"}
+            loading={status.kind === "google"}
+            onClick={() => void signInWithGoogle()}
           >
             <img src={googleMark} alt="" width={20} height={20} />
             {status.kind === "google"
               ? "Opening Google…"
               : "Continue with Google"}
-          </button>
-          <p className="divider">
-            <span>or with your email</span>
-          </p>
-        </>
-      )}
-      <form className="stack" onSubmit={signIn}>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-        />
-        <button
-          type="submit"
-          className="primary"
-          disabled={status.kind === "sending"}
-        >
-          {status.kind === "sending" ? "Sending…" : "Email me a link"}
-        </button>
-      </form>
-      <p className="muted small">We'll email you a link. No password needed.</p>
-      <p role="status">
-        {status.kind === "sent" && `Check ${status.email} for a sign-in link.`}
-      </p>
-      {status.kind === "error" ? (
-        <p role="alert">{status.message}</p>
-      ) : (
-        status.kind === "idle" &&
-        callbackError && <p role="alert">{callbackError}</p>
-      )}
-    </>
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -208,26 +208,34 @@ export function AuthScreen({
   let body: ReactNode;
   if (!configured) {
     body = (
-      <>
-        <h2 id="account-status">Sign-in isn't set up here</h2>
-        <p>
-          This copy of {product.name} has no server settings, so nobody can sign
-          in and nothing can be saved.
-        </p>
-      </>
+      <Panel aria-labelledby="account-status">
+        <PanelHeading
+          title={<span id="account-status">Sign-in isn't set up here</span>}
+        />
+        <PanelBody>
+          <Alert tone="info">
+            This copy of {product.name} has no server settings, so nobody can
+            sign in and nothing can be saved.
+          </Alert>
+        </PanelBody>
+      </Panel>
     );
   } else if (session === undefined) {
-    body = <p role="status">Checking your session…</p>;
+    body = (
+      <Inline gap="3" align="center" role="status">
+        <Spinner size="sm" decorative />
+        <Text tone="muted">Checking your session…</Text>
+      </Inline>
+    );
   } else {
     body = (
-      <>
-        <h2 id="account-status">Sign in</h2>
-        <p className="muted">
-          {reason ??
-            `${product.name} keeps your collection in your account, so it's there on any device.`}
-        </p>
-        <SignInForm callbackError={callbackError} />
-      </>
+      <SignInForm
+        callbackError={callbackError}
+        subtitle={
+          reason ??
+          `${product.name} keeps your collection in your account, so it's there on any device.`
+        }
+      />
     );
   }
   return (
@@ -273,9 +281,16 @@ export function AuthScreen({
           <div className="divider">
             <span>or</span>
           </div>
-          <button type="button" className="demo-button" onClick={onDemo}>
-            Explore the demo <ArrowRight size={16} aria-hidden />
-          </button>
+          <Button
+            variant="secondary"
+            fullWidth
+            trailingIcon={ArrowRight}
+            flipTrailingIconInRtl
+            className="demo-button"
+            onClick={onDemo}
+          >
+            Explore the demo
+          </Button>
           <p className="auth-footnote">
             Sample pieces, nothing saved and no account needed.
           </p>
@@ -297,18 +312,20 @@ export function DemoAccountPage({ onLeave }: { onLeave: () => void }) {
           <p>You're looking at sample pieces. Nothing here is saved.</p>
         </div>
       </div>
-      <section className="panel" aria-labelledby="account-status">
-        <div className="panel-body">
-          <h2 id="account-status">Not signed in</h2>
-          <p>
+      <Panel aria-labelledby="account-status">
+        <PanelHeading title={<span id="account-status">Not signed in</span>} />
+        <PanelBody>
+          <Text tone="muted">
             Your changes last until you close or reload this page. Sign in to
             keep a collection of your own in your account.
-          </p>
-          <button type="button" className="primary" onClick={onLeave}>
+          </Text>
+        </PanelBody>
+        <PanelFooter>
+          <Button variant="primary" onClick={onLeave}>
             Sign in to save
-          </button>
-        </div>
-      </section>
+          </Button>
+        </PanelFooter>
+      </Panel>
     </div>
   );
 }
@@ -333,17 +350,19 @@ export function AccountPage({
           <p>Your collection is saved to this account.</p>
         </div>
       </div>
-      <section className="panel" aria-labelledby="account-status">
-        <div className="panel-body">
-          <h2 id="account-status">Signed in</h2>
-          <p>
+      <Panel aria-labelledby="account-status">
+        <PanelHeading title={<span id="account-status">Signed in</span>} />
+        <PanelBody>
+          <Text>
             You are signed in as <strong>{session.user.email}</strong>.
-          </p>
-          <button type="button" onClick={onSignOut}>
+          </Text>
+        </PanelBody>
+        <PanelFooter>
+          <Button variant="secondary" leadingIcon={LogOut} onClick={onSignOut}>
             Sign out
-          </button>
-        </div>
-      </section>
+          </Button>
+        </PanelFooter>
+      </Panel>
       {children}
     </div>
   );

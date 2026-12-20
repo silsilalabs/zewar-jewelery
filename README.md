@@ -35,14 +35,14 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 
 ## Project layout
 
-- `brand/brand.config.json` and `brand/theme.css`: Zewar's name and colours. Change these, not the code.
+- `brand/brand.config.json` and `brand/theme.css`: Zewar's identity and domain tokens (`--zw-gain`, `--zw-loss`), layered over `@silsilalabs/ui` (`data-brand="zewar"`).
 - `brand/logo/`: the Zewar Signet mark from the brand kit: the full-colour tile (also `public/favicon.svg`), a one-ink outline, and light and dark wordmark lockups.
 - `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
 - `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
 - `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
 - `src/pieces.ts`, `src/store.ts`: piece checks and the old on-device store, kept only to move its pieces into an account.
 - `src/cloudStore.ts`, `src/cloudRows.ts`, `src/moveToAccount.ts`: the synced store used when someone is signed in, and the move of on-device pieces into it.
-- `src/pages/`: the screens.
-- `src/silsila-tokens.css`: generated snapshot of the shared Silsila UI tokens. Don't edit by hand; see `npm run sync:ui`.
+- `src/pages/`: the screens, built with `@silsilalabs/ui` components and wrappers such as `PieceCard` in `src/ui.tsx`.
+- `.github/dependabot.yml`: checks for `@silsilalabs/*` package updates weekly.
 
 See [AGENTS.md](AGENTS.md) for contribution rules.
