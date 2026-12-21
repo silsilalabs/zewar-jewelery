@@ -1,6 +1,16 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { IconButton, Sheet } from "@silsilalabs/ui";
+import {
+  AppShell,
+  Avatar,
+  Breadcrumbs,
+  Button,
+  IconButton,
+  Sheet,
+  Stack,
+  Text,
+} from "@silsilalabs/ui";
+import type { NavItem as LibraryNavItem } from "@silsilalabs/ui";
 import {
   Gem,
   HandCoins,
@@ -16,6 +26,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import brandIcon from "../brand/logo/zewar.svg";
 import { product } from "./product.ts";
+import { ButtonLink } from "./ui.tsx";
 import { hrefFor } from "./settings.ts";
 import type { Route, Theme } from "./settings.ts";
 
@@ -106,18 +117,6 @@ export const DEMO_WHO: Who = {
   signOutLabel: "Leave the demo",
 };
 
-function Avatar({ who, size }: { who: Who; size: number }) {
-  return (
-    <span
-      className="avatar"
-      aria-hidden="true"
-      style={{ inlineSize: size, blockSize: size }}
-    >
-      {who.initial}
-    </span>
-  );
-}
-
 function ThemeButton({
   theme,
   onToggle,
@@ -126,21 +125,42 @@ function ThemeButton({
   onToggle: () => void;
 }) {
   const next = theme === "light" ? "dark" : "light";
-  const Icon = theme === "light" ? Moon : Sun;
   return (
     <IconButton
-      icon={Icon}
+      icon={theme === "light" ? Moon : Sun}
       label={`Use the ${next} theme`}
       title={`Use the ${next} theme`}
       variant="ghost"
       size="sm"
-      className="icon-button"
       onClick={onToggle}
     />
   );
 }
 
-function Sidebar({
+function Brand() {
+  return (
+    <a className="shell-brand" href={hrefFor({ name: "portfolio" })}>
+      <img src={brandIcon} alt="" width={30} height={30} />
+      {product.name}
+    </a>
+  );
+}
+
+function navItem(
+  { route: target, label, icon, matches }: NavItem,
+  route: Route,
+): LibraryNavItem {
+  return {
+    id: target.name,
+    label,
+    icon,
+    href: hrefFor(target),
+    active: matches.includes(route.name),
+  };
+}
+
+/** The account at the foot of the sidebar, with Settings and signing out beside it. */
+function Profile({
   route,
   who,
   onSignOut,
@@ -149,230 +169,124 @@ function Sidebar({
   who: Who;
   onSignOut: () => void;
 }) {
+  const here = route.name === "account";
+  const settings = route.name === "settings";
   return (
-    <aside className="sidebar">
-      <a className="brand" href={hrefFor({ name: "portfolio" })}>
-        <img
-          className="brand-icon"
-          src={brandIcon}
-          alt=""
-          width={30}
-          height={30}
-        />
-        {product.name}
-      </a>
-      <nav aria-label="Main navigation">
-        {NAV_GROUPS.map(({ label, items }) => (
-          <div className="sidebar-group" key={label}>
-            <div className="sidebar-label">{label}</div>
-            {items.map(
-              ({ route: target, label: name, icon: Icon, matches }) => {
-                const active = matches.includes(route.name);
-                return (
-                  <a
-                    key={name}
-                    className={`nav-item${active ? " active" : ""}`}
-                    href={hrefFor(target)}
-                    aria-current={active ? "page" : undefined}
-                  >
-                    <Icon size={18} aria-hidden />
-                    {name}
-                  </a>
-                );
-              },
-            )}
-          </div>
-        ))}
-      </nav>
-      <div className={`profile${route.name === "account" ? " is-active" : ""}`}>
-        <a
-          className="profile-trigger"
-          href={hrefFor({ name: "account" })}
-          aria-current={route.name === "account" ? "page" : undefined}
-        >
-          <Avatar who={who} size={34} />
-          <span className="profile-meta">
-            <b>{who.name}</b>
-            <small>{who.caption}</small>
-          </span>
-        </a>
-        <a
-          className={`icon-button${route.name === "settings" ? " active" : ""}`}
-          href={hrefFor({ name: "settings" })}
-          aria-label="Settings"
-          title="Settings"
-          aria-current={route.name === "settings" ? "page" : undefined}
-        >
-          <SettingsIcon size={18} aria-hidden />
-        </a>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={who.signOutLabel}
-          title={who.signOutLabel}
-          onClick={onSignOut}
-        >
-          <LogOut size={18} aria-hidden />
-        </button>
-      </div>
-    </aside>
-  );
-}
-
-function Topbar({
-  title,
-  who,
-  theme,
-  onToggleTheme,
-}: {
-  title: string;
-  who: Who;
-  theme: Theme;
-  onToggleTheme: () => void;
-}) {
-  return (
-    <header className="topbar">
-      <span className="topbar-trail">
-        <a className="topbar-brand" href={hrefFor({ name: "portfolio" })}>
-          <img
-            className="brand-icon"
-            src={brandIcon}
-            alt=""
-            width={26}
-            height={26}
-          />
-          <span>{product.name}</span>
-        </a>
-        <span className="slash" aria-hidden="true">
-          /
+    <div className="shell-profile">
+      <a
+        className="shell-profile-link"
+        href={hrefFor({ name: "account" })}
+        aria-current={here ? "page" : undefined}
+        title={who.title}
+      >
+        <Avatar name={who.name} size="sm" aria-hidden="true" />
+        <span className="shell-profile-meta">
+          <Text as="span" weight="semibold" truncate>
+            {who.name}
+          </Text>
+          <Text as="span" variant="caption" tone="muted">
+            {who.caption}
+          </Text>
         </span>
-        <b>{title}</b>
-      </span>
-      <div className="topbar-right">
-        <ThemeButton theme={theme} onToggle={onToggleTheme} />
-        <a
-          className="icon-button topbar-settings"
-          href={hrefFor({ name: "settings" })}
-          aria-label="Settings"
-          title="Settings"
-        >
-          <SettingsIcon size={18} aria-hidden />
-        </a>
-        <a
-          className="avatar-link"
-          href={hrefFor({ name: "account" })}
-          aria-label="Account"
-          title={who.title}
-        >
-          <Avatar who={who} size={32} />
-        </a>
-      </div>
-    </header>
+      </a>
+      <ButtonLink
+        variant={settings ? "secondary" : "ghost"}
+        size="sm"
+        className="sl-button--icon-only"
+        href={hrefFor({ name: "settings" })}
+        aria-label="Settings"
+        title="Settings"
+        aria-current={settings ? "page" : undefined}
+        leadingIcon={SettingsIcon}
+      />
+      <IconButton
+        icon={LogOut}
+        label={who.signOutLabel}
+        title={who.signOutLabel}
+        variant="ghost"
+        size="sm"
+        onClick={onSignOut}
+      />
+    </div>
   );
 }
 
 const MOBILE_TABS: NavItem[] = [...COLLECTION, ...TOOLS];
 const MORE_ROUTES: Route["name"][] = ["account", "settings"];
 
-function MobileNav({
-  route,
+/** The phone's More sheet: account, settings, theme and signing out. */
+function MoreSheet({
+  open,
+  onOpenChange,
   who,
   theme,
   onToggleTheme,
   onSignOut,
 }: {
-  route: Route;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   who: Who;
   theme: Theme;
   onToggleTheme: () => void;
   onSignOut: () => void;
 }) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreActive = MORE_ROUTES.includes(route.name);
-  const close = () => setMoreOpen(false);
+  const close = () => onOpenChange(false);
   const next = theme === "light" ? "dark" : "light";
-  const ThemeIcon = theme === "light" ? Moon : Sun;
-
   return (
-    <>
-      <nav className="mobile-nav" aria-label="Main navigation">
-        {MOBILE_TABS.map(({ route: target, label, icon: Icon, matches }) => {
-          const active = matches.includes(route.name);
-          return (
-            <a
-              key={label}
-              className={`mobile-nav-btn${active ? " is-active" : ""}`}
-              href={hrefFor(target)}
-              aria-current={active ? "page" : undefined}
-            >
-              <Icon size={20} aria-hidden />
-              <span>{label}</span>
-            </a>
-          );
-        })}
-        <button
-          type="button"
-          className={`mobile-nav-btn${moreActive || moreOpen ? " is-active" : ""}`}
-          aria-expanded={moreOpen}
-          onClick={() => setMoreOpen((open) => !open)}
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={who.name}
+      description={who.status}
+      size="sm"
+    >
+      <Stack gap="2">
+        <ButtonLink
+          variant="ghost"
+          className="sheet-row"
+          href={hrefFor({ name: "account" })}
+          onClick={close}
+          leadingIcon={User}
         >
-          <Menu size={20} aria-hidden />
-          <span>More</span>
-        </button>
-      </nav>
-      <Sheet
-        open={moreOpen}
-        onOpenChange={setMoreOpen}
-        title={who.name}
-        description={who.status}
-        size="sm"
-      >
-        <div className="sheet-list">
-          <a
-            className="sheet-row"
-            href={hrefFor({ name: "account" })}
-            onClick={close}
-          >
-            <User size={18} aria-hidden />
-            <span>Account</span>
-          </a>
-          <a
-            className="sheet-row"
-            href={hrefFor({ name: "settings" })}
-            onClick={close}
-          >
-            <SettingsIcon size={18} aria-hidden />
-            <span>Settings</span>
-          </a>
-          <button
-            type="button"
-            className="sheet-row"
-            onClick={() => {
-              onToggleTheme();
-              close();
-            }}
-          >
-            <ThemeIcon size={18} aria-hidden />
-            <span>Use the {next} theme</span>
-          </button>
-          <button
-            type="button"
-            className="sheet-row is-danger"
-            onClick={() => {
-              close();
-              onSignOut();
-            }}
-          >
-            <LogOut size={18} aria-hidden />
-            <span>{who.signOutLabel}</span>
-          </button>
-        </div>
-      </Sheet>
-    </>
+          Account
+        </ButtonLink>
+        <ButtonLink
+          variant="ghost"
+          className="sheet-row"
+          href={hrefFor({ name: "settings" })}
+          onClick={close}
+          leadingIcon={SettingsIcon}
+        >
+          Settings
+        </ButtonLink>
+        <Button
+          variant="ghost"
+          className="sheet-row"
+          leadingIcon={theme === "light" ? Moon : Sun}
+          onClick={() => {
+            onToggleTheme();
+            close();
+          }}
+        >
+          Use the {next} theme
+        </Button>
+        <Button
+          variant="ghost"
+          className="sheet-row sheet-row-danger"
+          leadingIcon={LogOut}
+          onClick={() => {
+            close();
+            onSignOut();
+          }}
+        >
+          {who.signOutLabel}
+        </Button>
+      </Stack>
+    </Sheet>
   );
 }
 
-/** The signed-in app: a sidebar on wide screens, a bottom bar on phones. */
+/** The signed-in app: the library's AppShell, a sidebar on wide screens and a bottom bar on phones. */
 export function Shell({
   route,
   title,
@@ -393,29 +307,68 @@ export function Shell({
   banner?: ReactNode;
   children: ReactNode;
 }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = moreOpen || MORE_ROUTES.includes(route.name);
   return (
-    <div className="shell">
-      <Sidebar route={route} who={who} onSignOut={onSignOut} />
-      <main className="workspace">
-        <Topbar
-          title={title}
-          who={who}
-          theme={theme}
-          onToggleTheme={onToggleTheme}
-        />
-        <div className="content">
-          {banner}
-          {children}
-        </div>
-      </main>
-      <MobileNav
-        route={route}
+    <>
+      <AppShell
+        brand={<Brand />}
+        sidebarGroups={NAV_GROUPS.map(({ label, items }) => ({
+          id: label,
+          label,
+          items: items.map((item) => navItem(item, route)),
+        }))}
+        sidebarFooter={
+          <Profile route={route} who={who} onSignOut={onSignOut} />
+        }
+        bottomNavItems={[
+          ...MOBILE_TABS.map((item) => navItem(item, route)),
+          {
+            id: "more",
+            label: "More",
+            icon: Menu,
+            active: moreActive,
+            onClick: () => setMoreOpen((open) => !open),
+          },
+        ]}
+        topBar={{
+          compactOnScroll: false,
+          leading: (
+            <Breadcrumbs
+              className="shell-trail"
+              items={[
+                { label: product.name, href: hrefFor({ name: "portfolio" }) },
+                { label: title },
+              ]}
+            />
+          ),
+          actions: (
+            <>
+              <ThemeButton theme={theme} onToggle={onToggleTheme} />
+              <a
+                className="shell-avatar-link"
+                href={hrefFor({ name: "account" })}
+                aria-label="Account"
+                title={who.title}
+              >
+                <Avatar name={who.name} size="sm" aria-hidden="true" />
+              </a>
+            </>
+          ),
+        }}
+        banner={banner}
+      >
+        {children}
+      </AppShell>
+      <MoreSheet
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
         who={who}
         theme={theme}
         onToggleTheme={onToggleTheme}
         onSignOut={onSignOut}
       />
-    </div>
+    </>
   );
 }
 

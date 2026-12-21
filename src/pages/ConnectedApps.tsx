@@ -1,4 +1,12 @@
 import { product } from "../product.ts";
+import {
+  Alert,
+  Button,
+  Panel,
+  PanelBody,
+  PanelHeading,
+  Text,
+} from "@silsilalabs/ui";
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "../supabase.ts";
@@ -93,56 +101,59 @@ export function ConnectedApps({
   const sifr = links?.find((l) => l.app === "sifr");
 
   return (
-    <section className="panel" aria-labelledby="apps-title">
-      <div className="panel-body">
-        <h2 id="apps-title">Connected apps</h2>
+    <Panel aria-labelledby="apps-title">
+      <PanelHeading title={<span id="apps-title">Connected apps</span>} />
+      <PanelBody>
         {sifr ? (
           <>
-            <p>
+            <Text>
               Sifr is connected since {day(sifr.created_at)}. It sees the total
               weight, cost and count of your pieces for each metal and purity,
               and nothing else: no names, photos, notes or shops.
               {sifr.last_used_at && ` Last checked ${day(sifr.last_used_at)}.`}
-            </p>
-            <button
-              type="button"
-              onClick={() => disconnect(sifr.id)}
-              disabled={busy}
-            >
-              Disconnect Sifr
-            </button>
+            </Text>
+            <div>
+              <Button
+                variant="secondary"
+                onClick={() => disconnect(sifr.id)}
+                disabled={busy}
+              >
+                Disconnect Sifr
+              </Button>
+            </div>
           </>
         ) : (
           <>
-            <p>
+            <Text>
               Connect Sifr to count your pieces in its net worth. Sifr will see
               the total weight, cost and count for each metal and purity, and
               nothing else.
-            </p>
+            </Text>
             {code ? (
               <>
-                <p>
+                <Text>
                   In Sifr, open Settings, choose Connect {product.name} and
                   enter this code within 10 minutes:
-                </p>
-                <p className="link-code" aria-live="polite">
+                </Text>
+                <Text className="link-code" mono aria-live="polite">
                   <strong>{code.text}</strong>
-                </p>
+                </Text>
               </>
             ) : (
-              <button
-                type="button"
-                className="primary"
-                onClick={makeCode}
-                disabled={busy}
-              >
-                Connect Sifr
-              </button>
+              <div>
+                <Button variant="primary" onClick={makeCode} loading={busy}>
+                  Connect Sifr
+                </Button>
+              </div>
             )}
           </>
         )}
-        {message && <p role="status">{message}</p>}
-      </div>
-    </section>
+        {message && (
+          <Alert tone="info" role="status">
+            {message}
+          </Alert>
+        )}
+      </PanelBody>
+    </Panel>
   );
 }

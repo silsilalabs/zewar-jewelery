@@ -1,4 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Download, Upload } from "lucide-react";
+import {
+  Alert,
+  Button,
+  Inline,
+  Panel,
+  PanelBody,
+  PanelHeading,
+  Text,
+  VisuallyHidden,
+} from "@silsilalabs/ui";
 import { backupJson, readBackup } from "../backup.ts";
 import type { PiecesState } from "../usePieces.ts";
 
@@ -7,6 +18,7 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
     tone: "status" | "alert";
     text: string;
   } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
 
   function exportBackup() {
     const blob = new Blob([backupJson(pieces.pieces ?? [], new Date())], {
@@ -54,39 +66,55 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="data-title">
-      <div className="panel-body">
-        <h2 id="data-title">Your records</h2>
-        <p>
+    <Panel aria-labelledby="data-title">
+      <PanelHeading title={<span id="data-title">Your records</span>} />
+      <PanelBody>
+        <Text>
           {pieces.where === "account"
             ? "Your pieces and photos are saved in your account, so they're on any device where you sign in."
             : "Your pieces and photos are saved in this browser on this device."}{" "}
           Download a copy to keep them safe. The copy holds every detail except
           photos.
-        </p>
-        <div className="actions">
-          <button
-            type="button"
+        </Text>
+        <Inline gap="3" wrap>
+          <Button
+            variant="secondary"
+            leadingIcon={Download}
             onClick={exportBackup}
             disabled={!pieces.pieces?.length}
           >
             Download a copy
-          </button>
-          <label className="secondary file-button">
+          </Button>
+          <Button
+            variant="secondary"
+            leadingIcon={Upload}
+            onClick={() => picker.current?.click()}
+          >
             Add from a copy
+          </Button>
+          <VisuallyHidden>
             <input
+              ref={picker}
               type="file"
               accept="application/json,.json"
-              className="sr-only"
+              aria-label="Add from a copy"
+              tabIndex={-1}
               onChange={(e) => {
                 void importBackup(e.target.files?.[0]);
                 e.target.value = "";
               }}
             />
-          </label>
-        </div>
-        {message && <p role={message.tone}>{message.text}</p>}
-      </div>
-    </section>
+          </VisuallyHidden>
+        </Inline>
+        {message && (
+          <Alert
+            tone={message.tone === "alert" ? "danger" : "success"}
+            role={message.tone}
+          >
+            {message.text}
+          </Alert>
+        )}
+      </PanelBody>
+    </Panel>
   );
 }

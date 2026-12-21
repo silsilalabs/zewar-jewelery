@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Card } from "@silsilalabs/ui";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
+import { Amount, Card, Heading, Icon, Link, Text } from "@silsilalabs/ui";
 import type { CardProps } from "@silsilalabs/ui";
-import { formatMoney, formatPercent } from "./metals.ts";
+import type { LucideIcon } from "lucide-react";
+import { formatPercent } from "./metals.ts";
 import type { PieceStore } from "./store.ts";
 
 /** Domain card wrapping `@silsilalabs/ui` Card without copying library styles. */
@@ -17,18 +19,79 @@ export function PieceCard({ className, ...props }: CardProps) {
   );
 }
 
-export function Money({ fils }: { fils: number }) {
-  return <span className="money">{formatMoney(fils)}</span>;
+/**
+ * A link that looks like the library's Button. Zewar navigates by hash links, so
+ * a page change stays a real link (open in a new tab, copy the address).
+ */
+export function ButtonLink({
+  variant = "secondary",
+  size = "md",
+  leadingIcon,
+  className,
+  children,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & {
+  variant?: "primary" | "secondary" | "ghost" | "text";
+  size?: "sm" | "md";
+  leadingIcon?: LucideIcon;
+}) {
+  const classes = `sl-button sl-button--${variant} sl-button--${size}`;
+  return (
+    <a className={className ? `${classes} ${className}` : classes} {...props}>
+      {leadingIcon && <Icon icon={leadingIcon} size="sm" />}
+      {children}
+    </a>
+  );
+}
+
+/** The page's title, focused after each route change, with an optional line and actions. */
+export function PageHeader({
+  title,
+  description,
+  back,
+  actions,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  /** A link up one level, shown above the title. */
+  back?: { href: string; label: string };
+  actions?: ReactNode;
+}) {
+  return (
+    <header className="page-header">
+      <div className="page-header-text">
+        {back && (
+          <Link tone="muted" className="page-header-back" href={back.href}>
+            {back.label}
+          </Link>
+        )}
+        <Heading level={1} id="page-title" tabIndex={-1}>
+          {title}
+        </Heading>
+        {description && <Text tone="muted">{description}</Text>}
+      </div>
+      {actions && <div className="page-header-actions">{actions}</div>}
+    </header>
+  );
+}
+
+export function Money({
+  fils,
+  size,
+}: {
+  fils: number;
+  size?: "sm" | "md" | "lg";
+}) {
+  return <Amount value={fils} size={size ?? "md"} />;
 }
 
 /** A gain or loss, signed and coloured, with its percentage when there is one. */
 export function Gain({ fils, ratio }: { fils: number; ratio: number | null }) {
   const tone = fils > 0 ? "gain" : fils < 0 ? "loss" : "flat";
-  const sign = fils > 0 ? "+" : fils < 0 ? "−" : "";
   return (
     <span className={`delta ${tone}`}>
-      {sign}
-      {formatMoney(Math.abs(fils))}
+      {/* Coloured by `.delta` with Zewar's gain and loss tokens, signed from the value. */}
+      <Amount value={fils} size="sm" showSign={fils !== 0} />
       {ratio !== null && <> ({formatPercent(ratio)})</>}
     </span>
   );

@@ -1,4 +1,20 @@
 import { useState } from "react";
+import { Pencil } from "lucide-react";
+import {
+  Button,
+  ConfirmDialog,
+  Grid,
+  Inline,
+  Link,
+  Panel,
+  PanelBody,
+  PanelFooter,
+  PanelHeading,
+  Spinner,
+  Stat,
+  Text,
+  VisuallyHidden,
+} from "@silsilalabs/ui";
 import {
   METAL_NAMES,
   formatGrams,
@@ -12,7 +28,7 @@ import {
 import { CONDITIONS, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import { Gain, Money, Photo } from "../ui.tsx";
+import { ButtonLink, Gain, Money, PageHeader, Photo } from "../ui.tsx";
 
 function date(value: string | null): string {
   return value
@@ -36,19 +52,25 @@ export function PieceDetail({
   if (pieces.pieces === null) {
     return (
       <div className="page">
-        <p role="status">Loading…</p>
+        <Inline gap="3" align="center" role="status">
+          <Spinner size="sm" decorative />
+          <Text tone="muted">Loading…</Text>
+        </Inline>
       </div>
     );
   }
   if (!piece) {
     return (
       <div className="page">
-        <h1 id="page-title" tabIndex={-1}>
-          Piece not found
-        </h1>
-        <p>
-          It may have been deleted. <a href="#/pieces">Back to your pieces</a>
-        </p>
+        <PageHeader
+          title="Piece not found"
+          description={
+            <>
+              It may have been deleted.{" "}
+              <Link href="#/pieces">Back to your pieces</Link>
+            </>
+          }
+        />
       </div>
     );
   }
@@ -59,17 +81,15 @@ export function PieceDetail({
   }
   return (
     <div className="page">
-      <p className="eyebrow">
-        <a href="#/pieces">Pieces</a>
-      </p>
-      <div className="page-heading">
-        <h1 id="page-title" tabIndex={-1}>
-          {piece.name}
-        </h1>
-        <a className="secondary" href={`#/pieces/${id}/edit`}>
-          Edit
-        </a>
-      </div>
+      <PageHeader
+        back={{ href: "#/pieces", label: "Pieces" }}
+        title={piece.name}
+        actions={
+          <ButtonLink leadingIcon={Pencil} href={`#/pieces/${id}/edit`}>
+            Edit
+          </ButtonLink>
+        }
+      />
       {piece.photoIds.length > 0 && (
         <ul className="gallery" aria-label="Photos">
           {piece.photoIds.map((photo, i) => (
@@ -85,34 +105,31 @@ export function PieceDetail({
         </ul>
       )}
       {!v && piece.status === "owned" && (
-        <p className="muted">
+        <Text tone="muted">
           There's no {standardName(piece.metal, piece.fineness)} rate yet, so
           this piece isn't valued. Refresh the live prices or{" "}
-          <a href="#/rates">add your own rate for it</a>.
-        </p>
+          <Link href="#/rates">add your own rate for it</Link>.
+        </Text>
       )}
       {v && rates.rates && piece.status === "owned" && (
-        <section className="panel" aria-labelledby="value-title">
-          <div className="panel-body">
-            <h2 id="value-title" className="sr-only">
-              Value
-            </h2>
-            <div className="stats">
-              <div className="stat hero">
-                <span className="stat-label">Worth today</span>
-                <span className="stat-value">
-                  <Money fils={v.value} />
-                </span>
-                <Gain fils={v.gain} ratio={v.gainRatio} />
-              </div>
-              <div className="stat">
-                <span className="stat-label">You paid</span>
-                <span className="stat-value">
-                  <Money fils={v.cost} />
-                </span>
-              </div>
-            </div>
-            <p className="small muted">
+        <Panel aria-labelledby="value-title">
+          <PanelBody>
+            <VisuallyHidden as="div">
+              <h2 id="value-title">Value</h2>
+            </VisuallyHidden>
+            <Grid className="stats" minItemWidth="11rem" gap="4">
+              <Stat
+                hero
+                label="Worth today"
+                value={<Money fils={v.value} size="lg" />}
+                delta={<Gain fils={v.gain} ratio={v.gainRatio} />}
+              />
+              <Stat
+                label="You paid"
+                value={<Money fils={v.cost} size="lg" />}
+              />
+            </Grid>
+            <Text variant="caption" tone="muted">
               {formatGrams(piece.weightMg)} of{" "}
               {standardName(piece.metal, piece.fineness)} at{" "}
               {formatMoney(
@@ -125,13 +142,13 @@ export function PieceDetail({
               .
               {v.breakEvenSpot !== null &&
                 ` It covers its cost once fine ${METAL_NAMES[piece.metal].toLowerCase()} reaches ${formatMoney(v.breakEvenSpot)} a gram.`}
-            </p>
-          </div>
-        </section>
+            </Text>
+          </PanelBody>
+        </Panel>
       )}
-      <section className="panel" aria-labelledby="facts-title">
-        <div className="panel-body">
-          <h2 id="facts-title">Details</h2>
+      <Panel aria-labelledby="facts-title">
+        <PanelHeading title={<span id="facts-title">Details</span>} />
+        <PanelBody>
           <dl className="facts">
             <dt>Type</dt>
             <dd>{PIECE_TYPES[piece.type]}</dd>
@@ -200,30 +217,24 @@ export function PieceDetail({
               </>
             )}
           </dl>
-          {piece.notes && <p className="notes">{piece.notes}</p>}
-        </div>
-        <div className="panel-footer">
-          {confirming ? (
-            <>
-              <span>Delete this piece and its photos?</span>
-              <button type="button" className="danger" onClick={remove}>
-                Delete
-              </button>
-              <button type="button" onClick={() => setConfirming(false)}>
-                Keep it
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => setConfirming(true)}
-            >
-              Delete piece
-            </button>
-          )}
-        </div>
-      </section>
+          {piece.notes && <Text className="notes">{piece.notes}</Text>}
+        </PanelBody>
+        <PanelFooter>
+          <Button variant="text" onClick={() => setConfirming(true)}>
+            Delete piece
+          </Button>
+        </PanelFooter>
+      </Panel>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        tone="danger"
+        title="Delete this piece?"
+        description="The piece and its photos are deleted. This can't be undone."
+        confirmLabel="Delete"
+        cancelLabel="Keep it"
+        onConfirm={remove}
+      />
     </div>
   );
 }

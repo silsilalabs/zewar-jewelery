@@ -6,6 +6,7 @@ import {
   SegmentedControl,
 } from "@silsilalabs/ui";
 import { product } from "../product.ts";
+import { PageHeader } from "../ui.tsx";
 import type { Theme } from "../settings.ts";
 
 export function SettingsPage({
@@ -19,14 +20,10 @@ export function SettingsPage({
 }) {
   return (
     <div className="page">
-      <div className="page-heading">
-        <div>
-          <h1 id="page-title" tabIndex={-1}>
-            Settings
-          </h1>
-          <p>How {product.name} looks, and a copy of your collection.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Settings"
+        description={`How ${product.name} looks, and a copy of your collection.`}
+      />
       <Panel aria-labelledby="appearance-title">
         <PanelHeading title={<span id="appearance-title">Appearance</span>} />
         <PanelBody>

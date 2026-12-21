@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react";
+import {
+  Alert,
+  Checkbox,
+  Grid,
+  Inline,
+  Link,
+  Panel,
+  PanelBody,
+  PanelHeading,
+  Radio,
+  RadioGroup,
+  Spinner,
+  Stat,
+  Text,
+  VisuallyHidden,
+} from "@silsilalabs/ui";
 import { formatGrams, formatMoney } from "../metals.ts";
 import { product } from "../product.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import { Money } from "../ui.tsx";
+import { Money, PageHeader } from "../ui.tsx";
 import { NISAB_GRAMS, readZakatSettings, zakatEstimate } from "../zakat.ts";
 import type { ZakatSettings } from "../zakat.ts";
 
@@ -47,116 +63,98 @@ export function ZakatPage({
 
   return (
     <div className="page">
-      <div className="page-heading">
-        <div>
-          <h1 id="page-title" tabIndex={-1}>
-            Zakat on your gold and silver
-          </h1>
-        </div>
-      </div>
-      <p>
+      <PageHeader title="Zakat on your gold and silver" />
+      <Text>
         An estimate of zakat on the gold and silver in {product.name}, at
         today's prices. It is arithmetic, not a religious ruling. Scholars
         differ on the nisab and on jewellery that is worn, so both are your
         choice below. Ask someone you trust if you're unsure.
-      </p>
+      </Text>
 
-      <section className="panel" aria-labelledby="zakat-choices">
-        <div className="panel-heading">
-          <h2 id="zakat-choices">Your choices</h2>
-        </div>
-        <div className="panel-body form-grid">
-          <fieldset className="field choice-group">
-            <legend>Nisab standard</legend>
-            <label className="choice">
-              <input
-                type="radio"
-                name="nisab"
-                checked={settings.nisab === "gold"}
-                onChange={() => setSettings({ ...settings, nisab: "gold" })}
+      <Panel aria-labelledby="zakat-choices">
+        <PanelHeading title={<span id="zakat-choices">Your choices</span>} />
+        <PanelBody>
+          <Grid minItemWidth="15rem" gap="5">
+            <RadioGroup
+              label="Nisab standard"
+              hint="The silver nisab is much lower, so more people reach it."
+              value={settings.nisab}
+              onChange={(nisab) =>
+                setSettings({ ...settings, nisab: nisab as "gold" | "silver" })
+              }
+            >
+              <Radio
+                value="gold"
+                label={`Gold: ${NISAB_GRAMS.gold} g of fine gold`}
               />
-              Gold: {NISAB_GRAMS.gold} g of fine gold
-            </label>
-            <label className="choice">
-              <input
-                type="radio"
-                name="nisab"
-                checked={settings.nisab === "silver"}
-                onChange={() => setSettings({ ...settings, nisab: "silver" })}
+              <Radio
+                value="silver"
+                label={`Silver: ${NISAB_GRAMS.silver} g of fine silver`}
               />
-              Silver: {NISAB_GRAMS.silver} g of fine silver
-            </label>
-            <span className="hint">
-              The silver nisab is much lower, so more people reach it.
-            </span>
-          </fieldset>
-          <fieldset className="field choice-group">
-            <legend>Jewellery you wear</legend>
-            <label className="choice">
-              <input
-                type="checkbox"
-                checked={settings.includeJewellery}
-                onChange={(e) =>
-                  setSettings({
-                    ...settings,
-                    includeJewellery: e.target.checked,
-                  })
-                }
-              />
-              Count it
-            </label>
-            <span className="hint">
-              Coins, bars and pieces marked as kept for savings always count.
-            </span>
-          </fieldset>
-        </div>
-      </section>
+            </RadioGroup>
+            <Checkbox
+              label="Count jewellery you wear"
+              description="Coins, bars and pieces marked as kept for savings always count."
+              isSelected={settings.includeJewellery}
+              onChange={(includeJewellery) =>
+                setSettings({ ...settings, includeJewellery })
+              }
+            />
+          </Grid>
+        </PanelBody>
+      </Panel>
 
       {list === null ? (
-        <p role="status">Loading your pieces…</p>
+        <Inline gap="3" align="center" role="status">
+          <Spinner size="sm" decorative />
+          <Text tone="muted">Loading your pieces…</Text>
+        </Inline>
       ) : !rates.rates ? (
-        <p className="warning-text">
+        <Alert tone="warning">
           There's no gold or silver price yet. Refresh the live prices or{" "}
-          <a href="#/rates">add your own rate</a>.
-        </p>
+          <Link href="#/rates">add your own rate</Link>.
+        </Alert>
       ) : (
         z && (
-          <section className="panel" aria-labelledby="zakat-result">
-            <div className="panel-body">
-              <h2 id="zakat-result" className="sr-only">
-                Estimate
-              </h2>
-              <div className="stats">
-                <div className="stat hero">
-                  <span className="stat-label">Zakat estimate</span>
-                  <span className="stat-value">
-                    {z.due === null ? "Unknown" : <Money fils={z.due} />}
-                  </span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Gold and silver counted</span>
-                  <span className="stat-value">
-                    <Money fils={z.total} />
-                  </span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Nisab today</span>
-                  <span className="stat-value">
-                    {z.nisabValue === null ? (
+          <Panel aria-labelledby="zakat-result">
+            <PanelBody>
+              <VisuallyHidden as="div">
+                <h2 id="zakat-result">Estimate</h2>
+              </VisuallyHidden>
+              <Grid className="stats" minItemWidth="11rem" gap="4">
+                <Stat
+                  hero
+                  label="Zakat estimate"
+                  value={
+                    z.due === null ? (
+                      "Unknown"
+                    ) : (
+                      <Money fils={z.due} size="lg" />
+                    )
+                  }
+                />
+                <Stat
+                  label="Gold and silver counted"
+                  value={<Money fils={z.total} size="lg" />}
+                />
+                <Stat
+                  label="Nisab today"
+                  value={
+                    z.nisabValue === null ? (
                       "No price"
                     ) : (
-                      <Money fils={z.nisabValue} />
-                    )}
-                  </span>
-                </div>
-              </div>
-              <p>
+                      <Money fils={z.nisabValue} size="lg" />
+                    )
+                  }
+                />
+              </Grid>
+              <Text>
                 {z.reachesNisab === null
                   ? `There's no ${settings.nisab} price today, so the nisab can't be worked out. Refresh the live prices or add your own 24K or 999 rate.`
                   : z.reachesNisab
                     ? `Your gold and silver are above the nisab, so the estimate is 2.5% of ${formatMoney(z.total)}.`
                     : "Your gold and silver are below the nisab, so on these alone nothing is due."}
-              </p>
+              </Text>
               {z.lines.length > 0 && (
                 <ul className="plain-list">
                   {z.lines.map((line) => (
@@ -170,30 +168,30 @@ export function ZakatPage({
                 </ul>
               )}
               {z.unpriced > 0 && (
-                <p className="small warning-text">
+                <Text variant="caption" tone="warning">
                   {z.unpriced}{" "}
                   {z.unpriced === 1 ? "piece isn't" : "pieces aren't"} counted
                   because there's no rate for its purity.{" "}
-                  <a href="#/rates">Add your own rate</a>.
-                </p>
+                  <Link href="#/rates">Add your own rate</Link>.
+                </Text>
               )}
               {z.excludedJewellery > 0 && (
-                <p className="small muted">
+                <Text variant="caption" tone="muted">
                   {z.excludedJewellery} worn{" "}
                   {z.excludedJewellery === 1 ? "piece is" : "pieces are"} left
                   out, as you chose.
-                </p>
+                </Text>
               )}
-              <p className="small muted">
+              <Text variant="caption" tone="muted">
                 Zakat is due once a full lunar year (hawl) has passed with your
                 wealth at or above the nisab. Cash, savings, shares and money
                 owed to you count toward the nisab too, so the full figure may
                 be higher than this. Stones and making charges are left out:
                 this counts the metal only, at today's price for each piece's
                 purity.
-              </p>
-            </div>
-          </section>
+              </Text>
+            </PanelBody>
+          </Panel>
         )
       )}
     </div>
