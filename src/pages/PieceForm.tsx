@@ -1,12 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
+  Alert,
+  Button,
+  Checkbox,
+  DatePicker,
+  FileDrop,
+  Form,
+  Grid,
+  Inline,
+  MoneyField,
+  Panel,
+  PanelBody,
+  PanelHeading,
+  Select,
+  Spinner,
+  Text,
+  TextArea,
+  TextField,
+} from "@silsilalabs/ui";
+import {
   METAL_NAMES,
   STANDARDS,
   isMetal,
   isStandard,
   parseGrams,
-  parseMoney,
 } from "../metals.ts";
 import type { Condition, Metal, Piece, PieceType, Status } from "../metals.ts";
 import {
@@ -19,7 +37,7 @@ import {
 } from "../pieces.ts";
 import { shrinkPhoto } from "../store.ts";
 import type { PiecesState } from "../usePieces.ts";
-import { Photo } from "../ui.tsx";
+import { ButtonLink, PageHeader, Photo } from "../ui.tsx";
 
 type Draft = {
   name: string;
@@ -30,9 +48,10 @@ type Draft = {
   grossWeight: string;
   purchaseDate: string;
   purchasedFrom: string;
-  pricePaid: string;
-  makingCharges: string;
-  stonesValue: string;
+  /** Money is whole fils, as the library's MoneyField gives it, or null when empty. */
+  pricePaid: number | null;
+  makingCharges: number | null;
+  stonesValue: number | null;
   mint: string;
   serial: string;
   heldAsSavings: boolean;
@@ -40,14 +59,12 @@ type Draft = {
   condition: Condition;
   status: Status;
   soldDate: string;
-  soldPrice: string;
+  soldPrice: number | null;
   notes: string;
   tags: string;
 };
 
 const grams = (mg: number | null) => (mg ? String(mg / 1000) : "");
-const money = (fils: number | null) =>
-  fils === null ? "" : (fils / 100).toFixed(2);
 
 function draftFrom(piece: Piece): Draft {
   return {
@@ -59,9 +76,9 @@ function draftFrom(piece: Piece): Draft {
     grossWeight: grams(piece.grossWeightMg),
     purchaseDate: piece.purchaseDate ?? "",
     purchasedFrom: piece.purchasedFrom,
-    pricePaid: piece.pricePaid ? money(piece.pricePaid) : "",
-    makingCharges: money(piece.makingCharges),
-    stonesValue: money(piece.stonesValue),
+    pricePaid: piece.pricePaid || null,
+    makingCharges: piece.makingCharges,
+    stonesValue: piece.stonesValue,
     mint: piece.mint,
     serial: piece.serial,
     heldAsSavings: piece.heldAsSavings,
@@ -69,7 +86,7 @@ function draftFrom(piece: Piece): Draft {
     condition: piece.condition,
     status: piece.status,
     soldDate: piece.soldDate ?? "",
-    soldPrice: money(piece.soldPrice),
+    soldPrice: piece.soldPrice,
     notes: piece.notes,
     tags: piece.tags.join(", "),
   };
@@ -99,12 +116,6 @@ function pieceFrom(
     !bullion && d.grossWeight ? parseGrams(d.grossWeight) : null;
   if (!bullion && d.grossWeight && grossWeightMg === null)
     problems.grossWeight = "Enter grams, like 14.2.";
-  const moneyField = (key: TextKey): number | null => {
-    const value = parseMoney(d[key]);
-    if (d[key].trim() && value === null)
-      problems[key] = "Enter an amount in AED, like 1250.50.";
-    return value;
-  };
   const piece: Piece = {
     ...base,
     name: d.name.trim(),
@@ -117,9 +128,9 @@ function pieceFrom(
     grossWeightMg,
     purchaseDate: d.purchaseDate || null,
     purchasedFrom: d.purchasedFrom.trim(),
-    pricePaid: moneyField("pricePaid") ?? 0,
-    makingCharges: moneyField("makingCharges"),
-    stonesValue: bullion ? null : moneyField("stonesValue"),
+    pricePaid: d.pricePaid ?? 0,
+    makingCharges: d.makingCharges,
+    stonesValue: bullion ? null : d.stonesValue,
     mint: bullion ? d.mint.trim().slice(0, 120) : "",
     serial: bullion ? d.serial.trim().slice(0, 60) : "",
     heldAsSavings: !bullion && d.heldAsSavings,
@@ -127,7 +138,7 @@ function pieceFrom(
     condition: d.condition,
     status: d.status,
     soldDate: d.status === "sold" ? d.soldDate || null : null,
-    soldPrice: d.status === "sold" ? moneyField("soldPrice") : null,
+    soldPrice: d.status === "sold" ? d.soldPrice : null,
     notes: d.notes.trim(),
     tags: d.tags
       .split(",")
@@ -195,9 +206,14 @@ export function PieceForm({
   if (pieces.pieces === null || (id && !existing && !base)) {
     return (
       <div className="page">
-        <p role="status">
-          {pieces.pieces === null ? "Loading…" : "That piece wasn't found."}
-        </p>
+        {pieces.pieces === null ? (
+          <Inline gap="3" align="center" role="status">
+            <Spinner size="sm" decorative />
+            <Text tone="muted">Loading…</Text>
+          </Inline>
+        ) : (
+          <Text role="status">That piece wasn't found.</Text>
+        )}
       </div>
     );
   }
@@ -207,11 +223,10 @@ export function PieceForm({
     setDraft((d) => (d ? { ...d, [key]: value } : d));
   }
 
-  async function addPhotos(files: FileList | null) {
-    if (!files) return;
+  async function addPhotos(files: File[]) {
     setPhotoError(null);
     const fresh: string[] = [];
-    for (const file of [...files].slice(0, 12 - photoIds.length)) {
+    for (const file of files.slice(0, 12 - photoIds.length)) {
       try {
         fresh.push(await pieces.store.putPhoto(await shrinkPhoto(file)));
       } catch {
@@ -227,7 +242,12 @@ export function PieceForm({
     const result = pieceFrom(base!, draft!, photoIds);
     setProblems(result.problems);
     if (Object.keys(result.problems).length) {
-      document.querySelector<HTMLElement>("[aria-invalid='true']")?.focus();
+      // Text fields mark themselves invalid; a date picker marks its group.
+      document
+        .querySelector<HTMLElement>(
+          "[aria-invalid='true'], [data-invalid] [role='spinbutton']",
+        )
+        ?.focus();
       return;
     }
     setSaving(true);
@@ -248,51 +268,56 @@ export function PieceForm({
     location.hash = `#/pieces/${result.piece.id}`;
   }
 
-  const field = (
-    key: keyof Draft,
-    label: string,
-    input: React.ReactNode,
-    hint?: string,
-  ) => (
-    <div className="field">
-      <label htmlFor={`f-${key}`}>{label}</label>
-      {input}
-      {hint && !problems[key] && <span className="hint">{hint}</span>}
-      {problems[key] && (
-        <span className="field-error" id={`e-${key}`}>
-          {problems[key]}
-        </span>
-      )}
-    </div>
-  );
   const text = (
     key: TextKey,
-    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+    label: string,
+    props: React.ComponentProps<typeof TextField> = {},
   ) => (
-    <input
-      id={`f-${key}`}
+    <TextField
+      label={label}
       value={draft[key]}
       onChange={(e) => set(key, e.target.value as never)}
-      aria-invalid={problems[key] ? true : undefined}
-      aria-describedby={problems[key] ? `e-${key}` : undefined}
+      error={problems[key]}
       {...props}
+    />
+  );
+  const money = (
+    key: "pricePaid" | "makingCharges" | "stonesValue" | "soldPrice",
+    label: string,
+    hint?: string,
+  ) => (
+    <MoneyField
+      label={label}
+      value={draft[key]}
+      onChange={(fils) => set(key, fils)}
+      error={problems[key]}
+      {...(hint ? { hint } : {})}
+    />
+  );
+  const date = (key: "purchaseDate" | "soldDate", label: string) => (
+    <DatePicker
+      label={label}
+      value={draft[key] || null}
+      onChange={(iso) => set(key, iso ?? "")}
+      error={problems[key]}
     />
   );
   const select = <T extends string>(
     key: TextKey,
+    label: string,
     options: Record<T, string>,
+    onChange: (value: T) => void = (value) => set(key, value as never),
   ) => (
-    <select
-      id={`f-${key}`}
+    <Select
+      label={label}
       value={draft[key]}
-      onChange={(e) => set(key, e.target.value as never)}
-    >
-      {(Object.keys(options) as T[]).map((o) => (
-        <option key={o} value={o}>
-          {options[o]}
-        </option>
-      ))}
-    </select>
+      onChange={(value) => onChange(value as T)}
+      error={problems[key]}
+      options={(Object.keys(options) as T[]).map((o) => ({
+        value: o,
+        label: options[o],
+      }))}
+    />
   );
   const purityOptions = Object.fromEntries(
     STANDARDS[draft.metal].map((s) => [String(s.fineness), s.label]),
@@ -312,204 +337,133 @@ export function PieceForm({
     });
   }
 
+  const back = id ? `#/pieces/${id}` : "#/pieces";
+
   return (
     <div className="page">
-      <p className="eyebrow">
-        <a href={id ? `#/pieces/${id}` : "#/pieces"}>
-          {id ? base.name : "Pieces"}
-        </a>
-      </p>
-      <h1 id="page-title" tabIndex={-1}>
-        {id ? "Edit piece" : "Add a piece"}
-      </h1>
-      <form className="piece-form" onSubmit={submit} noValidate>
-        <section className="panel">
-          <div className="panel-body form-grid">
-            {field(
-              "name",
-              "Name",
-              text("name", { autoComplete: "off", maxLength: 120 }),
-            )}
-            {field(
-              "type",
-              "Type",
-              <select
-                id="f-type"
-                value={draft.type}
-                onChange={(e) => setKind({ type: e.target.value as PieceType })}
-              >
-                {(Object.keys(PIECE_TYPES) as PieceType[]).map((o) => (
-                  <option key={o} value={o}>
-                    {PIECE_TYPES[o]}
-                  </option>
-                ))}
-              </select>,
-            )}
-            {field(
-              "metal",
-              "Metal",
-              <select
-                id="f-metal"
-                value={draft.metal}
-                onChange={(e) => setKind({ metal: e.target.value as Metal })}
-              >
-                {(Object.keys(METAL_NAMES) as Metal[]).map((m) => (
-                  <option key={m} value={m}>
-                    {METAL_NAMES[m]}
-                  </option>
-                ))}
-              </select>,
-            )}
-            {field(
-              "fineness",
-              draft.metal === "gold" ? "Karat" : "Purity",
-              select("fineness", purityOptions),
-            )}
-            {field(
-              "weight",
-              `${METAL_NAMES[draft.metal]} weight (g)`,
-              text("weight", { inputMode: "decimal" }),
-              bullion
-                ? "The weight stamped on it or its card."
-                : "Without stones. It's on the receipt or the tag.",
-            )}
-            {!bullion &&
-              field(
-                "grossWeight",
-                "Total weight (g)",
-                text("grossWeight", { inputMode: "decimal" }),
-                "Optional, with stones.",
+      <PageHeader
+        back={{ href: back, label: id ? base.name : "Pieces" }}
+        title={id ? "Edit piece" : "Add a piece"}
+      />
+      <Form className="piece-form" onSubmit={submit}>
+        <Panel>
+          <PanelBody>
+            <Grid minItemWidth="15rem" gap="4">
+              {text("name", "Name", { autoComplete: "off", maxLength: 120 })}
+              {select("type", "Type", PIECE_TYPES, (type: PieceType) =>
+                setKind({ type }),
               )}
-            {bullion &&
-              field(
-                "mint",
-                "Mint or brand",
-                text("mint", { maxLength: 120 }),
-                "Optional, like the refiner or mint that made it.",
+              {select("metal", "Metal", METAL_NAMES, (metal: Metal) =>
+                setKind({ metal }),
               )}
-            {bullion &&
-              field(
-                "serial",
-                "Serial number",
-                text("serial", { maxLength: 60, autoComplete: "off" }),
-                "Optional, from the bar or its certificate.",
+              {select(
+                "fineness",
+                draft.metal === "gold" ? "Karat" : "Purity",
+                purityOptions,
               )}
-            {!bullion && (
-              <div className="field">
-                <label className="choice">
-                  <input
-                    id="f-heldAsSavings"
-                    type="checkbox"
-                    checked={draft.heldAsSavings}
-                    onChange={(e) => set("heldAsSavings", e.target.checked)}
-                  />
-                  Kept as savings, not worn
-                </label>
-                <span className="hint">
-                  The zakat estimate counts it even when worn jewellery is left
-                  out.
-                </span>
-              </div>
-            )}
-            {field("condition", "Condition", select("condition", CONDITIONS))}
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Purchase</h2>
-          </div>
-          <div className="panel-body form-grid">
-            {field(
-              "purchaseDate",
-              "Date bought",
-              text("purchaseDate", { type: "date" }),
-            )}
-            {field(
-              "purchasedFrom",
-              "Bought from",
-              text("purchasedFrom", { maxLength: 120 }),
-            )}
-            {field(
-              "pricePaid",
-              "Total paid (AED)",
-              text("pricePaid", { inputMode: "decimal" }),
-              "Everything you paid, including making charges and VAT. Leave empty for a gift.",
-            )}
-            {field(
-              "makingCharges",
-              bullion ? "Premium (AED)" : "Making charges (AED)",
-              text("makingCharges", { inputMode: "decimal" }),
-              bullion
-                ? "Optional, what you paid over the metal price."
-                : `Optional, the part of the price that wasn't ${metalName}.`,
-            )}
-            {!bullion &&
-              field(
-                "stonesValue",
-                "Stones value (AED)",
-                text("stonesValue", { inputMode: "decimal" }),
-                `Optional, your estimate. Added to the ${metalName} value.`,
-              )}
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Status and notes</h2>
-          </div>
-          <div className="panel-body form-grid">
-            {field("status", "Status", select("status", STATUSES))}
-            {draft.status === "sold" && (
-              <>
-                {field(
-                  "soldDate",
-                  "Date sold",
-                  text("soldDate", { type: "date" }),
-                )}
-                {field(
-                  "soldPrice",
-                  "Sold for (AED)",
-                  text("soldPrice", { inputMode: "decimal" }),
-                )}
-              </>
-            )}
-            <div className="field">
-              <label className="choice">
-                <input
-                  id="f-includeInSifr"
-                  type="checkbox"
-                  checked={draft.includeInSifr}
-                  onChange={(e) => set("includeInSifr", e.target.checked)}
+              {text("weight", `${METAL_NAMES[draft.metal]} weight (g)`, {
+                inputMode: "decimal",
+                tabular: true,
+                hint: bullion
+                  ? "The weight stamped on it or its card."
+                  : "Without stones. It's on the receipt or the tag.",
+              })}
+              {!bullion &&
+                text("grossWeight", "Total weight (g)", {
+                  inputMode: "decimal",
+                  tabular: true,
+                  optional: true,
+                  hint: "With stones.",
+                })}
+              {bullion &&
+                text("mint", "Mint or brand", {
+                  maxLength: 120,
+                  optional: true,
+                  hint: "Like the refiner or mint that made it.",
+                })}
+              {bullion &&
+                text("serial", "Serial number", {
+                  maxLength: 60,
+                  autoComplete: "off",
+                  optional: true,
+                  hint: "From the bar or its certificate.",
+                })}
+              {!bullion && (
+                <Checkbox
+                  label="Kept as savings, not worn"
+                  description="The zakat estimate counts it even when worn jewellery is left out."
+                  isSelected={draft.heldAsSavings}
+                  onChange={(on) => set("heldAsSavings", on)}
                 />
-                Count in Sifr's Net Worth
-              </label>
-              <span className="hint">
-                When Sifr is connected, it adds this piece to the total it
-                shows. Turn off to keep it in this portfolio only.
-              </span>
-            </div>
-            {field(
-              "tags",
-              "Tags",
-              text("tags"),
-              "Separate with commas, like wedding, mum.",
-            )}
-            <div className="field wide">
-              <label htmlFor="f-notes">Notes</label>
-              <textarea
-                id="f-notes"
-                rows={3}
-                maxLength={4000}
-                value={draft.notes}
-                onChange={(e) => set("notes", e.target.value)}
+              )}
+              {select("condition", "Condition", CONDITIONS)}
+            </Grid>
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeading title="Purchase" />
+          <PanelBody>
+            <Grid minItemWidth="15rem" gap="4">
+              {date("purchaseDate", "Date bought")}
+              {text("purchasedFrom", "Bought from", { maxLength: 120 })}
+              {money(
+                "pricePaid",
+                "Total paid",
+                "Everything you paid, including making charges and VAT. Leave empty for a gift.",
+              )}
+              {money(
+                "makingCharges",
+                bullion ? "Premium" : "Making charges",
+                bullion
+                  ? "Optional, what you paid over the metal price."
+                  : `Optional, the part of the price that wasn't ${metalName}.`,
+              )}
+              {!bullion &&
+                money(
+                  "stonesValue",
+                  "Stones value",
+                  `Optional, your estimate. Added to the ${metalName} value.`,
+                )}
+            </Grid>
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeading title="Status and notes" />
+          <PanelBody>
+            <Grid minItemWidth="15rem" gap="4">
+              {select("status", "Status", STATUSES)}
+              {draft.status === "sold" && (
+                <>
+                  {date("soldDate", "Date sold")}
+                  {money("soldPrice", "Sold for")}
+                </>
+              )}
+              <Checkbox
+                label="Count in Sifr's Net Worth"
+                description="When Sifr is connected, it adds this piece to the total it shows. Turn off to keep it in this portfolio only."
+                isSelected={draft.includeInSifr}
+                onChange={(on) => set("includeInSifr", on)}
               />
-            </div>
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Photos</h2>
-          </div>
-          <div className="panel-body">
+              {text("tags", "Tags", {
+                hint: "Separate with commas, like wedding, mum.",
+              })}
+            </Grid>
+            <TextArea
+              label="Notes"
+              rows={3}
+              maxLength={4000}
+              value={draft.notes}
+              onChange={(e) => set("notes", e.target.value)}
+              containerClassName="piece-notes"
+            />
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeading
+            title="Photos"
+            subtitle="Saved with the piece in your account, resized to save space."
+          />
+          <PanelBody>
             {photoIds.length > 0 && (
               <ul className="gallery editable">
                 {photoIds.map((photo, i) => (
@@ -520,49 +474,40 @@ export function PieceForm({
                       alt={`Photo ${i + 1}`}
                       className="gallery-photo"
                     />
-                    <button
-                      type="button"
-                      className="text-button"
+                    <Button
+                      variant="text"
+                      size="sm"
                       onClick={() =>
                         setPhotoIds((ids) => ids.filter((x) => x !== photo))
                       }
                     >
                       Remove photo {i + 1}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
             )}
             {photoIds.length < 12 && (
-              <label className="secondary file-button">
-                Add photos
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    void addPhotos(e.target.files);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              <FileDrop
+                label="Add photos"
+                accept="image/*"
+                multiple
+                error={photoError ?? undefined}
+                onFiles={(files) => void addPhotos(files)}
+              />
             )}
-            {photoError && <p role="alert">{photoError}</p>}
-            <p className="hint">
-              Photos are saved with the piece in your account, resized to save
-              space.
-            </p>
-          </div>
-        </section>
-        {saveError && <p role="alert">{saveError}</p>}
-        <div className="form-actions">
-          <button type="submit" className="primary" disabled={saving}>
+          </PanelBody>
+        </Panel>
+        {saveError && <Alert tone="danger">{saveError}</Alert>}
+        <Inline gap="3" align="center" className="form-actions">
+          <Button type="submit" variant="primary" loading={saving}>
             {saving ? "Saving…" : id ? "Save changes" : "Add piece"}
-          </button>
-          <a href={id ? `#/pieces/${id}` : "#/pieces"}>Cancel</a>
-        </div>
-      </form>
+          </Button>
+          <ButtonLink variant="ghost" href={back}>
+            Cancel
+          </ButtonLink>
+        </Inline>
+      </Form>
     </div>
   );
 }

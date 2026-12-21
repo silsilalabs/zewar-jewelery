@@ -208,16 +208,6 @@ function App() {
 
     content = (
       <>
-        <a
-          className="skip-link"
-          href="#page-title"
-          onClick={(e) => {
-            e.preventDefault();
-            document.getElementById("page-title")?.focus();
-          }}
-        >
-          Skip to content
-        </a>
         <Shell
           route={route}
           title={titles[route.name] || titles.portfolio}

@@ -4,6 +4,9 @@ import type { Session } from "@supabase/supabase-js";
 import {
   Alert,
   Button,
+  Divider,
+  Heading,
+  Icon,
   Inline,
   LoginForm,
   Panel,
@@ -27,6 +30,7 @@ import brandIcon from "../brand/logo/zewar.svg";
 import googleMark from "./assets/google.svg";
 import type { Theme } from "./settings.ts";
 import { ThemeButton } from "./Shell.tsx";
+import { PageHeader } from "./ui.tsx";
 
 type Status =
   | { kind: "idle" }
@@ -241,32 +245,28 @@ export function AuthScreen({
   return (
     <div className="auth-layout">
       <section className="auth-story">
-        <a className="brand" href="#/">
-          <img
-            className="brand-icon"
-            src={brandIcon}
-            alt=""
-            width={30}
-            height={30}
-          />
+        <a className="shell-brand" href="#/">
+          <img src={brandIcon} alt="" width={30} height={30} />
           {product.name}
         </a>
         <div className="auth-landing">
-          <p className="eyebrow">Silsila Labs</p>
-          <h1 id="page-title" tabIndex={-1}>
+          <Text variant="label" tone="primary" weight="semibold">
+            Silsila Labs
+          </Text>
+          <Heading level={1} size="display" id="page-title" tabIndex={-1}>
             {product.tagline}
-          </h1>
-          <p>
+          </Heading>
+          <Text tone="muted">
             {product.name} keeps a record of every piece of gold and jewellery
             you own: its karat and weight, when and where you bought it, what
             you paid, its condition and photos. It values the whole collection
             at today's rate and shows how it stands against what you spent.
-          </p>
+          </Text>
           <ul className="auth-features">
-            {FEATURES.map(({ icon: Icon, text }) => (
+            {FEATURES.map(({ icon, text }) => (
               <li key={text}>
-                <Icon size={19} aria-hidden />
-                <span>{text}</span>
+                <Icon icon={icon} size="sm" tone="primary" />
+                <Text as="span">{text}</Text>
               </li>
             ))}
           </ul>
@@ -278,9 +278,7 @@ export function AuthScreen({
         </div>
         <div className="auth-form">
           {body}
-          <div className="divider">
-            <span>or</span>
-          </div>
+          <Divider label="or" />
           <Button
             variant="secondary"
             fullWidth
@@ -291,9 +289,9 @@ export function AuthScreen({
           >
             Explore the demo
           </Button>
-          <p className="auth-footnote">
+          <Text variant="caption" tone="muted" align="center">
             Sample pieces, nothing saved and no account needed.
-          </p>
+          </Text>
         </div>
       </section>
     </div>
@@ -304,14 +302,10 @@ export function AuthScreen({
 export function DemoAccountPage({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="page">
-      <div className="page-heading">
-        <div>
-          <h1 id="page-title" tabIndex={-1}>
-            Demo collection
-          </h1>
-          <p>You're looking at sample pieces. Nothing here is saved.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Demo collection"
+        description="You're looking at sample pieces. Nothing here is saved."
+      />
       <Panel aria-labelledby="account-status">
         <PanelHeading title={<span id="account-status">Not signed in</span>} />
         <PanelBody>
@@ -342,14 +336,10 @@ export function AccountPage({
 }) {
   return (
     <div className="page">
-      <div className="page-heading">
-        <div>
-          <h1 id="page-title" tabIndex={-1}>
-            Your account
-          </h1>
-          <p>Your collection is saved to this account.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Your account"
+        description="Your collection is saved to this account."
+      />
       <Panel aria-labelledby="account-status">
         <PanelHeading title={<span id="account-status">Signed in</span>} />
         <PanelBody>

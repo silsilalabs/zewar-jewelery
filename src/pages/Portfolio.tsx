@@ -3,14 +3,20 @@ import {
   Alert,
   Button,
   EmptyState,
+  Grid,
   Inline,
+  Link,
   Panel,
   PanelBleed,
   PanelBody,
   PanelHeading,
   Spinner,
+  Stat,
+  Table,
   Text,
+  VisuallyHidden,
 } from "@silsilalabs/ui";
+import type { TableColumn } from "@silsilalabs/ui";
 import {
   METAL_NAMES,
   formatGrams,
@@ -20,7 +26,8 @@ import {
 } from "../metals.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import { Gain, Money } from "../ui.tsx";
+import type { Metal } from "../metals.ts";
+import { ButtonLink, Gain, Money, PageHeader } from "../ui.tsx";
 import { RatesStrip } from "./RatesStrip.tsx";
 
 export function PortfolioPage({
@@ -33,18 +40,15 @@ export function PortfolioPage({
   const list = pieces.pieces;
   return (
     <div className="page">
-      <div className="page-heading">
-        <div>
-          <h1 id="page-title" tabIndex={-1}>
-            Your metals
-          </h1>
-          <p>What your collection is worth today against what you paid.</p>
-        </div>
-        <a className="primary" href="#/pieces/new">
-          <Plus size={18} aria-hidden />
-          Add a piece
-        </a>
-      </div>
+      <PageHeader
+        title="Your metals"
+        description="What your collection is worth today against what you paid."
+        actions={
+          <ButtonLink variant="primary" leadingIcon={Plus} href="#/pieces/new">
+            Add a piece
+          </ButtonLink>
+        }
+      />
       {pieces.error && <Alert tone="danger">{pieces.error}</Alert>}
       {list === null ? (
         <Inline gap="3" align="center" role="status">
@@ -52,7 +56,7 @@ export function PortfolioPage({
           <Text tone="muted">Loading your pieces…</Text>
         </Inline>
       ) : list.length === 0 ? (
-        <Panel className="empty" aria-labelledby="empty-title">
+        <Panel aria-labelledby="empty-title">
           <PanelBody>
             <EmptyState
               title={<span id="empty-title">Add your first piece</span>}
@@ -96,49 +100,40 @@ function Summary({
     <>
       <Panel aria-labelledby="worth-title">
         <PanelBody>
-          <h2 id="worth-title" className="sr-only">
-            Worth today
-          </h2>
-          <div className="stats">
-            <div className="stat hero">
-              <span className="stat-label">Worth today</span>
-              <span className="stat-value">
-                <Money fils={p.value} />
-              </span>
-              <Gain fils={p.gain} ratio={p.gainRatio} />
-            </div>
-            <div className="stat">
-              <span className="stat-label">You paid</span>
-              <span className="stat-value">
-                <Money fils={p.cost} />
-              </span>
-            </div>
-            <div className="stat">
-              <span className="stat-label">Pieces</span>
-              <span className="stat-value">{p.count}</span>
-            </div>
-          </div>
+          <VisuallyHidden as="div">
+            <h2 id="worth-title">Worth today</h2>
+          </VisuallyHidden>
+          <Grid className="stats" minItemWidth="11rem" gap="4">
+            <Stat
+              hero
+              label="Worth today"
+              value={<Money fils={p.value} size="lg" />}
+              delta={<Gain fils={p.gain} ratio={p.gainRatio} />}
+            />
+            <Stat label="You paid" value={<Money fils={p.cost} size="lg" />} />
+            <Stat label="Pieces" value={p.count} />
+          </Grid>
           {p.unpriced > 0 && (
-            <p className="small warning-text">
+            <Text variant="caption" tone="warning">
               {p.unpriced} {p.unpriced === 1 ? "piece isn't" : "pieces aren't"}{" "}
               counted here because there's no {p.missing.join(" or ")} rate yet.{" "}
-              <a href="#/rates">Add your own rate</a> or refresh the live
+              <Link href="#/rates">Add your own rate</Link> or refresh the live
               prices.
-            </p>
+            </Text>
           )}
           {p.breakEven && live && p.unpriced === 0 && (
-            <p className="small muted">
+            <Text variant="caption" tone="muted">
               Your {METAL_NAMES[p.breakEven.metal].toLowerCase()} covers what
               you paid once the fine metal reaches{" "}
               {formatMoney(p.breakEven.filsPerFineGram)} a gram. Today it is{" "}
               {formatMoney(live)}.
-            </p>
+            </Text>
           )}
           {p.makingCharges > 0 && (
-            <p className="small muted">
+            <Text variant="caption" tone="muted">
               {formatMoney(p.makingCharges)} of what you paid was making charges
               and premiums, which shops don't usually buy back.
-            </p>
+            </Text>
           )}
         </PanelBody>
       </Panel>
@@ -146,51 +141,15 @@ function Summary({
         <Panel aria-labelledby="metal-title">
           <PanelHeading
             title={<span id="metal-title">By metal</span>}
-            actions={<a href="#/pieces">All pieces</a>}
+            actions={<Link href="#/pieces">All pieces</Link>}
           />
           <PanelBleed>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Purity</th>
-                  <th scope="col">Pieces</th>
-                  <th scope="col">Weight</th>
-                  <th scope="col">Worth</th>
-                </tr>
-              </thead>
-              {p.byMetal.map((m) => (
-                <tbody key={m.metal}>
-                  <tr className="table-group">
-                    <th scope="rowgroup">{METAL_NAMES[m.metal]}</th>
-                    <td>{m.count}</td>
-                    <td>{formatGrams(Math.round(m.fineGrams * 1000))} fine</td>
-                    <td>
-                      {m.unpriced === m.count ? (
-                        <span className="muted">No rate yet</span>
-                      ) : (
-                        <Money fils={m.value} />
-                      )}
-                    </td>
-                  </tr>
-                  {p.byStandard
-                    .filter((k) => k.metal === m.metal)
-                    .map((k) => (
-                      <tr key={k.fineness}>
-                        <th scope="row">{purityLabel(k.metal, k.fineness)}</th>
-                        <td>{k.count}</td>
-                        <td>{formatGrams(k.weightMg)}</td>
-                        <td>
-                          {k.value === null ? (
-                            <span className="muted">No rate yet</span>
-                          ) : (
-                            <Money fils={k.value} />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              ))}
-            </table>
+            <Table
+              ariaLabel="By metal"
+              columns={METAL_COLUMNS}
+              rows={metalRows(p)}
+              getRowId={(row) => row.id}
+            />
           </PanelBleed>
         </Panel>
       )}
@@ -198,15 +157,79 @@ function Summary({
         <Panel aria-labelledby="sold-title">
           <PanelHeading title={<span id="sold-title">Sold</span>} />
           <PanelBody>
-            <p>
+            <Text>
               {p.realized.count} {p.realized.count === 1 ? "piece" : "pieces"}{" "}
               sold for <Money fils={p.realized.proceeds} /> against{" "}
               <Money fils={p.realized.cost} /> paid:{" "}
               <Gain fils={p.realized.gain} ratio={null} />.
-            </p>
+            </Text>
           </PanelBody>
         </Panel>
       )}
     </>
   );
 }
+
+type MetalRow = {
+  id: string;
+  /** A metal's total, or one purity within it. */
+  group: boolean;
+  label: string;
+  count: number;
+  weight: string;
+  value: number | null;
+};
+
+function metalRows(p: ReturnType<typeof portfolio>): MetalRow[] {
+  return p.byMetal.flatMap((m) => [
+    {
+      id: m.metal,
+      group: true,
+      label: METAL_NAMES[m.metal],
+      count: m.count,
+      weight: `${formatGrams(Math.round(m.fineGrams * 1000))} fine`,
+      value: m.unpriced === m.count ? null : m.value,
+    },
+    ...p.byStandard
+      .filter((k) => k.metal === (m.metal as Metal))
+      .map((k) => ({
+        id: `${k.metal}-${k.fineness}`,
+        group: false,
+        label: purityLabel(k.metal, k.fineness),
+        count: k.count,
+        weight: formatGrams(k.weightMg),
+        value: k.value,
+      })),
+  ]);
+}
+
+const METAL_COLUMNS: TableColumn<MetalRow>[] = [
+  {
+    id: "purity",
+    header: "Purity",
+    primary: true,
+    cell: (row) =>
+      row.group ? (
+        <Text as="span" weight="semibold">
+          {row.label}
+        </Text>
+      ) : (
+        <span className="purity-row">{row.label}</span>
+      ),
+  },
+  { id: "count", header: "Pieces", align: "end", cell: (row) => row.count },
+  { id: "weight", header: "Weight", align: "end", cell: (row) => row.weight },
+  {
+    id: "worth",
+    header: "Worth",
+    align: "end",
+    cell: (row) =>
+      row.value === null ? (
+        <Text as="span" tone="muted">
+          No rate yet
+        </Text>
+      ) : (
+        <Money fils={row.value} size="sm" />
+      ),
+  },
+];

@@ -1,4 +1,12 @@
 import { useEffect, useState } from "react";
+import {
+  Alert,
+  Button,
+  Panel,
+  PanelBody,
+  PanelHeading,
+  Text,
+} from "@silsilalabs/ui";
 import { moveToAccount } from "../moveToAccount.ts";
 import { localStore } from "../store.ts";
 import type { PiecesState } from "../usePieces.ts";
@@ -24,7 +32,7 @@ export function MovePanel({ pieces }: { pieces: PiecesState }) {
   }, [message]);
 
   if (pieces.where !== "account" || !onDevice) {
-    return message ? <p role={message.tone}>{message.text}</p> : null;
+    return message ? <Note message={message} /> : null;
   }
 
   async function move() {
@@ -52,28 +60,46 @@ export function MovePanel({ pieces }: { pieces: PiecesState }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="move-title">
-      <div className="panel-body">
-        <h2 id="move-title">Pieces on this device</h2>
-        <p>
+    <Panel aria-labelledby="move-title">
+      <PanelHeading
+        title={<span id="move-title">Pieces on this device</span>}
+      />
+      <PanelBody>
+        <Text>
           {onDevice === 1
             ? "1 piece is saved only in this browser."
             : `${onDevice} pieces are saved only in this browser.`}{" "}
           Move them to your account to see them on any device. Photos move with
           them, and each piece leaves this device once it's safely in your
           account.
-        </p>
-        <button
-          type="button"
-          className="primary"
-          onClick={move}
-          disabled={progress !== null}
-        >
-          Move to my account
-        </button>
-        {progress && <p role="status">{progress}</p>}
-        {message && <p role={message.tone}>{message.text}</p>}
-      </div>
-    </section>
+        </Text>
+        <div>
+          <Button variant="primary" onClick={move} loading={progress !== null}>
+            Move to my account
+          </Button>
+        </div>
+        {progress && (
+          <Text tone="muted" role="status">
+            {progress}
+          </Text>
+        )}
+        {message && <Note message={message} />}
+      </PanelBody>
+    </Panel>
+  );
+}
+
+function Note({
+  message,
+}: {
+  message: { tone: "status" | "alert"; text: string };
+}) {
+  return (
+    <Alert
+      tone={message.tone === "alert" ? "danger" : "success"}
+      role={message.tone}
+    >
+      {message.text}
+    </Alert>
   );
 }

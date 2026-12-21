@@ -3,7 +3,9 @@ import { useMemo, useState } from "react";
 import {
   EmptyState,
   Inline,
+  SearchField,
   SegmentedControl,
+  Select,
   Spinner,
   Text,
 } from "@silsilalabs/ui";
@@ -13,7 +15,14 @@ import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { Kind, PieceSort } from "../pieces.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import { Gain, Money, Photo, PieceCard } from "../ui.tsx";
+import {
+  ButtonLink,
+  Gain,
+  Money,
+  PageHeader,
+  Photo,
+  PieceCard,
+} from "../ui.tsx";
 
 const KINDS: Record<Kind, string> = {
   all: "Everything",
@@ -67,28 +76,23 @@ export function PiecesPage({
 
   return (
     <div className="page">
-      <div className="page-heading">
-        <div>
-          <h1 id="page-title" tabIndex={-1}>
-            Your pieces
-          </h1>
-          <p>Every piece you've added, with its value today.</p>
-        </div>
-        <a className="primary" href="#/pieces/new">
-          <Plus size={18} aria-hidden />
-          Add a piece
-        </a>
-      </div>
+      <PageHeader
+        title="Your pieces"
+        description="Every piece you've added, with its value today."
+        actions={
+          <ButtonLink variant="primary" leadingIcon={Plus} href="#/pieces/new">
+            Add a piece
+          </ButtonLink>
+        }
+      />
       <div className="toolbar">
-        <label className="field">
-          <span>Search</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Name, shop, metal, karat or tag"
-          />
-        </label>
+        <SearchField
+          className="toolbar-search"
+          label="Search"
+          value={query}
+          onChange={setQuery}
+          placeholder="Name, shop, metal, karat or tag"
+        />
         <SegmentedControl
           aria-label="Show"
           value={status}
@@ -98,32 +102,24 @@ export function PiecesPage({
             label: STATUSES[s],
           }))}
         />
-        <label className="field">
-          <span>Kind</span>
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value as Kind)}
-          >
-            {(Object.keys(KINDS) as Kind[]).map((k) => (
-              <option key={k} value={k}>
-                {KINDS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Sort</span>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as PieceSort)}
-          >
-            {(Object.keys(SORTS) as PieceSort[]).map((s) => (
-              <option key={s} value={s}>
-                {SORTS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Kind"
+          value={kind}
+          onChange={(next) => setKind(next as Kind)}
+          options={(Object.keys(KINDS) as Kind[]).map((k) => ({
+            value: k,
+            label: KINDS[k],
+          }))}
+        />
+        <Select
+          label="Sort"
+          value={sort}
+          onChange={(next) => setSort(next as PieceSort)}
+          options={(Object.keys(SORTS) as PieceSort[]).map((s) => ({
+            value: s,
+            label: SORTS[s],
+          }))}
+        />
       </div>
       {pieces.pieces === null ? (
         <Inline gap="3" align="center" role="status">
@@ -158,12 +154,14 @@ export function PiecesPage({
                       className="thumb"
                     />
                     <span className="piece-main">
-                      <span className="piece-name">{piece.name}</span>
-                      <span className="small muted">
+                      <Text as="span" weight="semibold" truncate>
+                        {piece.name}
+                      </Text>
+                      <Text as="span" variant="caption" tone="muted">
                         {PIECE_TYPES[piece.type]} ·{" "}
                         {standardName(piece.metal, piece.fineness)} ·{" "}
                         {formatGrams(piece.weightMg)}
-                      </span>
+                      </Text>
                     </span>
                     {v && piece.status === "owned" && (
                       <span className="piece-value">
@@ -172,9 +170,14 @@ export function PiecesPage({
                       </span>
                     )}
                     {!v && rates.rates && piece.status === "owned" && (
-                      <span className="piece-value small muted">
+                      <Text
+                        as="span"
+                        variant="caption"
+                        tone="muted"
+                        className="piece-value"
+                      >
                         No {standardName(piece.metal, piece.fineness)} rate yet
-                      </span>
+                      </Text>
                     )}
                   </PieceCard>
                 </a>

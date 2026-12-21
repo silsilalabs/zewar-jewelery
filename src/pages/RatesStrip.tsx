@@ -1,4 +1,12 @@
-import { Button, Panel, PanelBody, PanelHeading } from "@silsilalabs/ui";
+import {
+  Button,
+  Heading,
+  Link,
+  Panel,
+  PanelBody,
+  PanelHeading,
+  Text,
+} from "@silsilalabs/ui";
 import {
   METAL_NAMES,
   METALS,
@@ -32,7 +40,9 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
         {rates.rates ? (
           METALS.map((metal) => (
             <div key={metal} className="rate-metal">
-              <h3 className="rate-metal-name">{METAL_NAMES[metal]}</h3>
+              <Heading level={3} size="body" className="rate-metal-name">
+                {METAL_NAMES[metal]}
+              </Heading>
               <dl className="rate-grid">
                 {STANDARDS[metal]
                   .filter((s) => s.board)
@@ -48,11 +58,16 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
                         </dt>
                         <dd>
                           {rate === null ? (
-                            <span className="unit">No rate yet</span>
+                            <Text as="span" variant="caption" tone="muted">
+                              No rate yet
+                            </Text>
                           ) : (
                             <>
                               {formatMoney(rate)}
-                              <span className="unit"> /g</span>
+                              <Text as="span" variant="caption" tone="muted">
+                                {" "}
+                                /g
+                              </Text>
                             </>
                           )}
                         </dd>
@@ -63,16 +78,20 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
             </div>
           ))
         ) : (
-          <p className="muted">
+          <Text tone="muted">
             {loading ? "Getting today's prices…" : "No metal prices yet."}
-          </p>
+          </Text>
         )}
-        <p className="small muted" role="status">
+        <Text variant="caption" tone="muted" role="status">
           {spot &&
             `Live prices from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks them as old)" : ""}. Platinum and palladium are the last daily close.${spot.carried?.length ? ` ${spot.carried.map((m) => METAL_NAMES[m]).join(" and ")} couldn't be refreshed, so the last known price is shown.` : ""}`}{" "}
-          {error && <span className="warning-text">{error} </span>}
-          <a href="#/rates">Use your own shop's rates</a>
-        </p>
+          {error && (
+            <Text as="span" variant="caption" tone="warning">
+              {error}{" "}
+            </Text>
+          )}
+          <Link href="#/rates">Use your own shop's rates</Link>
+        </Text>
       </PanelBody>
     </Panel>
   );
