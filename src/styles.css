@@ -110,6 +110,10 @@ body {
 .delta.flat {
   color: var(--sl-muted);
 }
+/* The library's Amount sets its own colour; inside a gain or loss it takes the delta's. */
+.delta .sl-amount {
+  color: inherit;
+}
 .stats > .sl-stat--hero {
   grid-column: 1 / -1;
 }
