@@ -18,6 +18,7 @@ import {
   Text,
   TextArea,
   TextField,
+  ButtonLink,
 } from "@silsilalabs/ui";
 import {
   METAL_NAMES,
@@ -37,7 +38,7 @@ import {
 } from "../pieces.ts";
 import { shrinkPhoto } from "../store.ts";
 import type { PiecesState } from "../usePieces.ts";
-import { ButtonLink, PageHeader, Photo } from "../ui.tsx";
+import { PageHeader, Photo } from "../ui.tsx";
 
 type Draft = {
   name: string;

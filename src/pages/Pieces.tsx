@@ -8,6 +8,7 @@ import {
   Select,
   Spinner,
   Text,
+  ButtonLink,
 } from "@silsilalabs/ui";
 import { formatGrams, isBullion, standardName, valuePiece } from "../metals.ts";
 import type { Piece, Status } from "../metals.ts";
@@ -15,14 +16,7 @@ import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { Kind, PieceSort } from "../pieces.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import {
-  ButtonLink,
-  Gain,
-  Money,
-  PageHeader,
-  Photo,
-  PieceCard,
-} from "../ui.tsx";
+import { Gain, Money, PageHeader, Photo, PieceCard } from "../ui.tsx";
 
 const KINDS: Record<Kind, string> = {
   all: "Everything",

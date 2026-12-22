@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Amount, Card, Heading, Icon, Link, Text } from "@silsilalabs/ui";
 import type { CardProps } from "@silsilalabs/ui";
 import type { LucideIcon } from "lucide-react";
@@ -16,31 +16,6 @@ export function PieceCard({ className, ...props }: CardProps) {
       className={className ? `piece-card ${className}` : "piece-card"}
       {...props}
     />
-  );
-}
-
-/**
- * A link that looks like the library's Button. Zewar navigates by hash links, so
- * a page change stays a real link (open in a new tab, copy the address).
- */
-export function ButtonLink({
-  variant = "secondary",
-  size = "md",
-  leadingIcon,
-  className,
-  children,
-  ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "text";
-  size?: "sm" | "md";
-  leadingIcon?: LucideIcon;
-}) {
-  const classes = `sl-button sl-button--${variant} sl-button--${size}`;
-  return (
-    <a className={className ? `${classes} ${className}` : classes} {...props}>
-      {leadingIcon && <Icon icon={leadingIcon} size="sm" />}
-      {children}
-    </a>
   );
 }
 

@@ -5,6 +5,8 @@ import {
   Avatar,
   Breadcrumbs,
   Button,
+  ButtonLink,
+  Logo,
   IconButton,
   Sheet,
   Stack,
@@ -24,9 +26,7 @@ import {
   User,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import brandIcon from "../brand/logo/zewar.svg";
 import { product } from "./product.ts";
-import { ButtonLink } from "./ui.tsx";
 import { hrefFor } from "./settings.ts";
 import type { Route, Theme } from "./settings.ts";
 
@@ -140,7 +140,7 @@ function ThemeButton({
 function Brand() {
   return (
     <a className="shell-brand" href={hrefFor({ name: "portfolio" })}>
-      <img src={brandIcon} alt="" width={30} height={30} />
+      <Logo brand="zewar" variant="mark" decorative />
       {product.name}
     </a>
   );
@@ -192,7 +192,7 @@ function Profile({
       <ButtonLink
         variant={settings ? "secondary" : "ghost"}
         size="sm"
-        className="sl-button--icon-only"
+        iconOnly
         href={hrefFor({ name: "settings" })}
         aria-label="Settings"
         title="Settings"
