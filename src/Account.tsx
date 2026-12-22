@@ -15,6 +15,7 @@ import {
   PanelHeading,
   Spinner,
   Text,
+  Logo,
 } from "@silsilalabs/ui";
 import type { LoginSubmission } from "@silsilalabs/ui";
 import {
@@ -26,7 +27,6 @@ import {
 import { getSupabase, supabaseConfig } from "./supabase.ts";
 import { product } from "./product.ts";
 import { ArrowRight, ChartLine, Gem, HandCoins, LogOut } from "lucide-react";
-import brandIcon from "../brand/logo/zewar.svg";
 import googleMark from "./assets/google.svg";
 import type { Theme } from "./settings.ts";
 import { ThemeButton } from "./Shell.tsx";
@@ -246,7 +246,7 @@ export function AuthScreen({
     <div className="auth-layout">
       <section className="auth-story">
         <a className="shell-brand" href="#/">
-          <img src={brandIcon} alt="" width={30} height={30} />
+          <Logo brand="zewar" variant="mark" decorative />
           {product.name}
         </a>
         <div className="auth-landing">

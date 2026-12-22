@@ -14,6 +14,7 @@ import {
   Stat,
   Text,
   VisuallyHidden,
+  ButtonLink,
 } from "@silsilalabs/ui";
 import {
   METAL_NAMES,
@@ -28,7 +29,7 @@ import {
 import { CONDITIONS, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import { ButtonLink, Gain, Money, PageHeader, Photo } from "../ui.tsx";
+import { Gain, Money, PageHeader, Photo } from "../ui.tsx";
 
 function date(value: string | null): string {
   return value
@@ -85,7 +86,11 @@ export function PieceDetail({
         back={{ href: "#/pieces", label: "Pieces" }}
         title={piece.name}
         actions={
-          <ButtonLink leadingIcon={Pencil} href={`#/pieces/${id}/edit`}>
+          <ButtonLink
+            variant="secondary"
+            leadingIcon={Pencil}
+            href={`#/pieces/${id}/edit`}
+          >
             Edit
           </ButtonLink>
         }

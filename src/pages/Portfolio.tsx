@@ -15,6 +15,7 @@ import {
   Table,
   Text,
   VisuallyHidden,
+  ButtonLink,
 } from "@silsilalabs/ui";
 import type { TableColumn } from "@silsilalabs/ui";
 import {
@@ -27,7 +28,7 @@ import {
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
 import type { Metal } from "../metals.ts";
-import { ButtonLink, Gain, Money, PageHeader } from "../ui.tsx";
+import { Gain, Money, PageHeader } from "../ui.tsx";
 import { RatesStrip } from "./RatesStrip.tsx";
 
 export function PortfolioPage({
