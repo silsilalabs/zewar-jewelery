@@ -15,6 +15,7 @@ import {
   PanelHeading,
   Select,
   Spinner,
+  TagInput,
   Text,
   TextArea,
   TextField,
@@ -62,7 +63,7 @@ type Draft = {
   soldDate: string;
   soldPrice: number | null;
   notes: string;
-  tags: string;
+  tags: string[];
 };
 
 const grams = (mg: number | null) => (mg ? String(mg / 1000) : "");
@@ -89,7 +90,7 @@ function draftFrom(piece: Piece): Draft {
     soldDate: piece.soldDate ?? "",
     soldPrice: piece.soldPrice,
     notes: piece.notes,
-    tags: piece.tags.join(", "),
+    tags: tidyTags(piece.tags),
   };
 }
 
@@ -97,6 +98,14 @@ function draftFrom(piece: Piece): Draft {
 type TextKey = {
   [K in keyof Draft]: Draft[K] extends string ? K : never;
 }[keyof Draft];
+
+const MAX_TAGS = 20;
+
+/** A pasted "wedding, mum" is two tags, and each tag is kept once. */
+function tidyTags(tags: string[]): string[] {
+  const parts = tags.flatMap((tag) => tag.split(",")).map((tag) => tag.trim());
+  return [...new Set(parts.filter(Boolean))].slice(0, MAX_TAGS);
+}
 
 type Problems = Partial<Record<keyof Draft, string>>;
 
@@ -141,11 +150,7 @@ function pieceFrom(
     soldDate: d.status === "sold" ? d.soldDate || null : null,
     soldPrice: d.status === "sold" ? d.soldPrice : null,
     notes: d.notes.trim(),
-    tags: d.tags
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean)
-      .slice(0, 20),
+    tags: d.tags,
     photoIds,
   };
   const checks = pieceProblems(piece);
@@ -445,9 +450,13 @@ export function PieceForm({
                 isSelected={draft.includeInSifr}
                 onChange={(on) => set("includeInSifr", on)}
               />
-              {text("tags", "Tags", {
-                hint: "Separate with commas, like wedding, mum.",
-              })}
+              <TagInput
+                label="Tags"
+                hint="Press Enter or comma after each, like wedding or mum."
+                values={draft.tags}
+                onChange={(tags) => set("tags", tidyTags(tags))}
+                maxTags={MAX_TAGS}
+              />
             </Grid>
             <TextArea
               label="Notes"

@@ -12,6 +12,7 @@ import {
   PanelHeading,
   Spinner,
   Stat,
+  Tag,
   Text,
   VisuallyHidden,
   ButtonLink,
@@ -218,7 +219,13 @@ export function PieceDetail({
             {piece.tags.length > 0 && (
               <>
                 <dt>Tags</dt>
-                <dd>{piece.tags.join(", ")}</dd>
+                <dd>
+                  <Inline gap="2" wrap>
+                    {[...new Set(piece.tags)].map((tag) => (
+                      <Tag key={tag}>{tag}</Tag>
+                    ))}
+                  </Inline>
+                </dd>
               </>
             )}
           </dl>

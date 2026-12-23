@@ -147,6 +147,7 @@ export function PiecesPage({
                       id={piece.photoIds[0]}
                       alt=""
                       className="thumb"
+                      radius="control"
                     />
                     <span className="piece-main">
                       <Text as="span" weight="semibold" truncate>

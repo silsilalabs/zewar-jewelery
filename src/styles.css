@@ -171,7 +171,6 @@ body {
   inline-size: 3.5rem;
   block-size: 3.5rem;
   border-radius: var(--sl-radius-control);
-  object-fit: cover;
 }
 .photo-empty {
   display: block;
@@ -220,7 +219,6 @@ body {
 .gallery-photo {
   inline-size: min(16rem, 70vw);
   aspect-ratio: 1;
-  object-fit: cover;
   border-radius: var(--sl-radius-card);
 }
 .gallery.editable .gallery-photo {
