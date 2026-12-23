@@ -2,10 +2,11 @@ import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   EmptyState,
+  FilterBar,
+  FilterChip,
   Inline,
-  SearchField,
   SegmentedControl,
-  Select,
+  SortMenu,
   Spinner,
   Text,
   ButtonLink,
@@ -79,42 +80,42 @@ export function PiecesPage({
           </ButtonLink>
         }
       />
-      <div className="toolbar">
-        <SearchField
-          className="toolbar-search"
-          label="Search"
-          value={query}
-          onChange={setQuery}
-          placeholder="Name, shop, metal, karat or tag"
-        />
-        <SegmentedControl
-          aria-label="Show"
-          value={status}
-          onChange={(next) => setStatus(next as Status)}
-          options={(Object.keys(STATUSES) as Status[]).map((s) => ({
-            value: s,
-            label: STATUSES[s],
-          }))}
-        />
-        <Select
-          label="Kind"
-          value={kind}
-          onChange={(next) => setKind(next as Kind)}
-          options={(Object.keys(KINDS) as Kind[]).map((k) => ({
-            value: k,
-            label: KINDS[k],
-          }))}
-        />
-        <Select
-          label="Sort"
-          value={sort}
-          onChange={(next) => setSort(next as PieceSort)}
-          options={(Object.keys(SORTS) as PieceSort[]).map((s) => ({
-            value: s,
-            label: SORTS[s],
-          }))}
-        />
-      </div>
+      <FilterBar
+        searchValue={query}
+        onSearchChange={setQuery}
+        searchPlaceholder="Name, shop, metal, karat or tag"
+        quickFilters={
+          <SegmentedControl
+            aria-label="Status"
+            value={status}
+            onChange={(next) => setStatus(next as Status)}
+            options={(Object.keys(STATUSES) as Status[]).map((s) => ({
+              value: s,
+              label: STATUSES[s],
+            }))}
+          />
+        }
+        moreFilters={(Object.keys(KINDS) as Kind[]).map((k) => (
+          <FilterChip
+            key={k}
+            label={KINDS[k]}
+            selected={kind === k}
+            onToggle={() => setKind(k)}
+          />
+        ))}
+        // On a phone the kinds sit behind this button, so it says which one is on.
+        moreFiltersTitle={kind === "all" ? "Kind" : `Kind: ${KINDS[kind]}`}
+        sort={
+          <SortMenu
+            value={sort}
+            onChange={setSort}
+            options={(Object.keys(SORTS) as PieceSort[]).map((s) => ({
+              value: s,
+              label: SORTS[s],
+            }))}
+          />
+        }
+      />
       {pieces.pieces === null ? (
         <Inline gap="3" align="center" role="status">
           <Spinner size="sm" decorative />
