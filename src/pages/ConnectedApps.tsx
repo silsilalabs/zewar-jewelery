@@ -2,6 +2,8 @@ import { product } from "../product.ts";
 import {
   Alert,
   Button,
+  CopyButton,
+  Inline,
   Panel,
   PanelBody,
   PanelHeading,
@@ -135,9 +137,12 @@ export function ConnectedApps({
                   In Sifr, open Settings, choose Connect {product.name} and
                   enter this code within 10 minutes:
                 </Text>
-                <Text className="link-code" mono aria-live="polite">
-                  <strong>{code.text}</strong>
-                </Text>
+                <Inline gap="2" align="center">
+                  <Text className="link-code" mono aria-live="polite">
+                    <strong>{code.text}</strong>
+                  </Text>
+                  <CopyButton value={code.text} label="Copy the code" />
+                </Inline>
               </>
             ) : (
               <div>
