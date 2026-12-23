@@ -1,15 +1,15 @@
-import { useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
+import { useState } from "react";
+import { Download } from "lucide-react";
 import {
   Alert,
   Button,
-  Inline,
+  FileInput,
   Panel,
   PanelBody,
   PanelHeading,
   Text,
-  VisuallyHidden,
 } from "@silsilalabs/ui";
+import { product } from "../product.ts";
 import { backupJson, readBackup } from "../backup.ts";
 import type { PiecesState } from "../usePieces.ts";
 
@@ -18,7 +18,6 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
     tone: "status" | "alert";
     text: string;
   } | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
 
   function exportBackup() {
     const blob = new Blob([backupJson(pieces.pieces ?? [], new Date())], {
@@ -32,7 +31,7 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
     URL.revokeObjectURL(url);
   }
 
-  async function importBackup(file: File | undefined) {
+  async function importBackup(file: File | null) {
     if (!file) return;
     try {
       const incoming = readBackup(await file.text());
@@ -76,7 +75,7 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
           Download a copy to keep them safe. The copy holds every detail except
           photos.
         </Text>
-        <Inline gap="3" wrap>
+        <div>
           <Button
             variant="secondary"
             leadingIcon={Download}
@@ -85,27 +84,13 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
           >
             Download a copy
           </Button>
-          <Button
-            variant="secondary"
-            leadingIcon={Upload}
-            onClick={() => picker.current?.click()}
-          >
-            Add from a copy
-          </Button>
-          <VisuallyHidden>
-            <input
-              ref={picker}
-              type="file"
-              accept="application/json,.json"
-              aria-label="Add from a copy"
-              tabIndex={-1}
-              onChange={(e) => {
-                void importBackup(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </VisuallyHidden>
-        </Inline>
+        </div>
+        <FileInput
+          label="Add from a copy"
+          hint={`A copy you downloaded from ${product.name}. Pieces already here are left as they are.`}
+          accept="application/json,.json"
+          onChange={(file) => void importBackup(file)}
+        />
         {message && (
           <Alert
             tone={message.tone === "alert" ? "danger" : "success"}
