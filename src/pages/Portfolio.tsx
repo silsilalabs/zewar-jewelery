@@ -1,7 +1,6 @@
 import { Plus } from "lucide-react";
 import {
   Alert,
-  Button,
   EmptyState,
   Grid,
   Inline,
@@ -63,15 +62,13 @@ export function PortfolioPage({
               title={<span id="empty-title">Add your first piece</span>}
               description="Enter a piece's metal, purity, weight and what you paid, and Zewar shows what it's worth at today's rate. It's saved in your account."
               action={
-                <Button
+                <ButtonLink
                   variant="primary"
                   leadingIcon={Plus}
-                  onClick={() => {
-                    location.hash = "#/pieces/new";
-                  }}
+                  href="#/pieces/new"
                 >
                   Add a piece
-                </Button>
+                </ButtonLink>
               }
             />
           </PanelBody>

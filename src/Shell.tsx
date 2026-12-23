@@ -308,7 +308,7 @@ export function Shell({
   children: ReactNode;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreActive = moreOpen || MORE_ROUTES.includes(route.name);
+  const moreHere = MORE_ROUTES.includes(route.name);
   return (
     <>
       <AppShell
@@ -327,7 +327,11 @@ export function Shell({
             id: "more",
             label: "More",
             icon: Menu,
-            active: moreActive,
+            // The library marks an item as either the current page or an opener, so on
+            // Account and Settings a closed More shows as current.
+            ...(moreHere && !moreOpen
+              ? { active: true }
+              : { expanded: moreOpen }),
             onClick: () => setMoreOpen((open) => !open),
           },
         ]}

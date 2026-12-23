@@ -48,6 +48,7 @@ body {
 .shell-avatar-link {
   display: inline-flex;
   border-radius: var(--sl-radius-pill);
+  text-decoration: none;
 }
 .sheet-row {
   justify-content: flex-start;
