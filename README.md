@@ -36,7 +36,8 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 ## Project layout
 
 - `brand/brand.config.json` and `brand/theme.css`: Zewar's identity and domain tokens (`--zw-gain`, `--zw-loss`), layered over `@silsilalabs/ui` (`data-brand="zewar"`).
-- `brand/logo/`: the Zewar Signet mark from the brand kit: the full-colour tile (also `public/favicon.svg`), a one-ink outline, and light and dark wordmark lockups.
+- `brand/logo/`: the Zewar Signet mark from the brand kit: the full-colour tile, a one-ink outline, and light and dark wordmark lockups.
+- `index.html`: loads the browser and phone icons from `@silsilalabs/ui/icons/zewar/`.
 - `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
 - `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
 - `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
