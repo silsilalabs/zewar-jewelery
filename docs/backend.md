@@ -81,6 +81,23 @@ Check the dashboard's **Advisors** after each migration. For typed queries, gene
 
 For local development without the cloud project, `npx supabase start` runs the stack in Docker and prints a local URL (`http://127.0.0.1:54321`) and key for `.env.local`.
 
+## Sign-in tests
+
+`e2e/` runs the built app in a browser, at desktop and phone sizes, against a real Supabase: emailed sign-in links, saved pieces and photos, and one person being kept out of another's data. The database is a throwaway one in Docker, built from `supabase/migrations/`, so it costs nothing, needs no keys and never touches the live project. The tests refuse to run against any address that isn't this machine. CI runs them on every pull request.
+
+To run them yourself, start Docker, then:
+
+```sh
+npx playwright install chromium   # once
+npm run supabase:start
+npm run test:e2e
+npm run supabase:stop             # deletes the test data
+```
+
+After changing a migration, run `npm run supabase -- db reset` before testing again.
+
+Google sign-in, the live project's own settings (such as its redirect URLs and email sender) and Sifr's server function aren't covered.
+
 ## Native apps
 
 A Capacitor wrapper can keep this client. Add the app's deep-link scheme to the Supabase redirect URLs and handle the link in the app. An Expo/React Native app uses `@supabase/supabase-js` with its own storage adapter; see Supabase's React Native guide.

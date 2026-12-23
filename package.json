@@ -13,6 +13,10 @@
     "lint": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "test:e2e": "playwright test",
+    "supabase": "npx --yes supabase@3.8.0",
+    "supabase:start": "npm run supabase -- start -x studio,postgres-meta,imgproxy,realtime,logflare,vector,edge-runtime,supavisor",
+    "supabase:stop": "npm run supabase -- stop --no-backup",
     "build": "npm run typecheck && vite build",
     "check": "npm run lint && npm test && npm run build"
   },
@@ -25,6 +29,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
+    "@playwright/test": "1.63.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
