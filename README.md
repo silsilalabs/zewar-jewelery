@@ -22,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Open the address Vite prints and go to **Portfolio**. `npm run check` runs formatting, tests, the typecheck and a production build, the same as CI.
+Open the address Vite prints and go to **Portfolio**. `npm run check` runs formatting, tests, the typecheck and a production build. CI runs that too, along with sign-in tests against a throwaway Supabase; see [docs/backend.md](docs/backend.md#sign-in-tests) to run them.
 
 ## How values are worked out
 
