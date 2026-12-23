@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Amount, Card, Heading, Icon, Link, Text } from "@silsilalabs/ui";
-import type { CardProps } from "@silsilalabs/ui";
-import type { LucideIcon } from "lucide-react";
+import { Amount, Card, Heading, Image, Link, Text } from "@silsilalabs/ui";
+import type { CardProps, ImageProps } from "@silsilalabs/ui";
 import { formatPercent } from "./metals.ts";
 import type { PieceStore } from "./store.ts";
 
@@ -102,16 +101,28 @@ export function Photo({
   id,
   alt,
   className,
+  radius = "card",
 }: {
   store: PieceStore;
   id: string | undefined;
   alt: string;
   className: string;
+  radius?: NonNullable<ImageProps["radius"]>;
 }) {
   const url = usePhotoUrl(store, id);
   if (!url)
     return <span className={`${className} photo-empty`} aria-hidden="true" />;
-  return <img className={className} src={url} alt={alt} />;
+  return (
+    <Image
+      className={className}
+      src={url}
+      alt={alt}
+      ratio={1}
+      radius={radius}
+      // The photo is already in memory, so there is nothing to put off.
+      loading="eager"
+    />
+  );
 }
 
 export function timeAgo(iso: string, now = new Date()): string {
