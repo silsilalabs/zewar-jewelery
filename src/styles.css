@@ -135,7 +135,7 @@ body {
 .rate-grid div {
   padding: var(--sl-space-3);
   border-radius: var(--sl-radius-control);
-  background: var(--zw-rate-bg);
+  background: color-mix(in srgb, var(--sl-secondary) 60%, var(--sl-surface));
 }
 .rate-grid dt {
   font-size: var(--sl-type-label-size);
@@ -177,7 +177,7 @@ body {
   background:
     radial-gradient(
       circle at 35% 35%,
-      color-mix(in srgb, var(--sl-highlight) 45%, transparent),
+      color-mix(in srgb, var(--sl-primary) 45%, transparent),
       transparent 60%
     ),
     var(--sl-secondary);
