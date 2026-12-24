@@ -804,3 +804,130 @@ test("only a property says what it's for, and it has to", async () => {
   ])
     await assert.rejects(add(...bad), /violates check/, bad.join());
 });
+
+test("a link shares only what was agreed, and only its owner can change that", async () => {
+  const db = await database();
+  await as(db, ALICE, insertPiece, ["Ring"]);
+  const owner = async (hash) =>
+    (
+      await asServer(
+        db,
+        `select share_jewellery, share_investments, share_property
+          from public.zewar_link_owner($1)`,
+        [hash],
+      )
+    ).rows[0];
+  const pieces = async (hash) =>
+    (await asServer(db, "select * from public.zewar_link_holdings($1)", [hash]))
+      .rows.length;
+
+  // A code made without choosing shares what links always have.
+  await exchange(db, await newCode(db, ALICE));
+  assert.deepEqual(await owner(TOKEN_HASH), {
+    share_jewellery: true,
+    share_investments: false,
+    share_property: false,
+  });
+  assert.equal(await pieces(TOKEN_HASH), 1);
+
+  const { rows } = await as(
+    db,
+    ALICE,
+    "select public.zewar_create_link_code(false, true, false) as code",
+  );
+  await exchange(db, rows[0].code, OTHER_HASH);
+  assert.deepEqual(await owner(OTHER_HASH), {
+    share_jewellery: false,
+    share_investments: true,
+    share_property: false,
+  });
+  assert.equal(await pieces(OTHER_HASH), 0);
+
+  const { id } = (
+    await as(
+      db,
+      ALICE,
+      "select id, share_investments from public.zewar_links where revoked_at is null",
+    )
+  ).rows[0];
+  const change =
+    "select public.zewar_set_link_sharing($1, true, false, true) as done";
+  assert.equal((await as(db, BOB, change, [id])).rows[0].done, false);
+  assert.equal((await owner(OTHER_HASH)).share_investments, true);
+  await assert.rejects(as(db, null, change, [id]), /permission denied/);
+  await assert.rejects(
+    as(db, ALICE, "update public.zewar_links set share_property = true"),
+    /permission denied/,
+  );
+  assert.equal((await as(db, ALICE, change, [id])).rows[0].done, true);
+  assert.deepEqual(await owner(OTHER_HASH), {
+    share_jewellery: true,
+    share_investments: false,
+    share_property: true,
+  });
+});
+
+test("Sifr gets every holding of a shared kind, however many, and no others", async () => {
+  const { sharedInvestments } = await import("../src/sifrSummary.ts");
+  const db = await database();
+  const add = (user, kind, name, sifr = true) =>
+    as(
+      db,
+      user,
+      `with h as (
+        insert into public.zewar_holdings
+          (kind, name, currency, rate_e6, price_e6, price_at, property_use, include_in_sifr)
+        values ($1, $2, 'AED', 1000000, 7000000, now(), $3, $4) returning id
+      )
+      select id from h`,
+      [kind, name, kind === "property" ? "home" : null, sifr],
+    );
+  await add(ALICE, "stock", "Example shares");
+  await add(ALICE, "property", "Example flat");
+  await add(ALICE, "etf", "Kept private", false);
+  await add(BOB, "stock", "Bob's shares");
+  // More than the 1,000 rows the API gives at once.
+  await as(
+    db,
+    ALICE,
+    `insert into public.zewar_holdings (kind, name, currency, rate_e6)
+      select 'etf', 'Fund ' || n, 'AED', 1000000 from generate_series(1, 1100) n`,
+  );
+  await as(
+    db,
+    ALICE,
+    `insert into public.zewar_holding_entries
+        (holding_id, type, entry_date, units_e8, price_e6, rate_e6)
+      select id, 'buy', '2026-01-01', 100000000, 5000000, 1000000
+      from public.zewar_holdings`,
+  );
+  const call = "select public.zewar_link_investments($1) as list";
+  const shared = async () =>
+    (await asServer(db, call, [TOKEN_HASH])).rows[0].list;
+
+  await exchange(db, await newCode(db, ALICE));
+  assert.deepEqual(await shared(), []);
+  const share = async (investments, property) =>
+    as(
+      db,
+      ALICE,
+      `select public.zewar_set_link_sharing(id, true, $1, $2) from public.zewar_links`,
+      [investments, property],
+    );
+  await share(false, true);
+  const [flat, ...rest] = sharedInvestments(await shared());
+  assert.equal(rest.length, 0);
+  assert.equal(flat.name, "Example flat");
+  assert.equal(flat.valueFils, 700);
+  assert.equal(flat.costFils, 500);
+
+  await share(true, false);
+  const names = sharedInvestments(await shared()).map((h) => h.name);
+  assert.equal(names.length, 1101);
+  assert.ok(names.includes("Example shares"));
+  assert.ok(!names.includes("Kept private") && !names.includes("Bob's shares"));
+
+  await assert.rejects(as(db, ALICE, call, [TOKEN_HASH]), /permission denied/);
+  await asServer(db, "select public.zewar_link_revoke($1)", [TOKEN_HASH]);
+  assert.deepEqual(await shared(), []);
+});
