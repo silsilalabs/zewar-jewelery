@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import { stack } from "./stack.mjs";
 
-const { api, key, mail } = stack();
+const { api, key, mail, serverKey } = stack();
 
 /** A made-up address nobody else in the run uses. */
 export const newEmail = () => `person-${randomUUID()}@example.com`;
@@ -19,6 +19,43 @@ export async function fakePrices(page) {
         : { currency: "USD", points: [{ c: 1000 }] },
     }),
   );
+}
+
+/** Makes both live price sources fail, except for the metals gold-api.com is given. */
+export async function breakPrices(page, goldApi = {}) {
+  await page.route("https://xaus.com/**", (route) =>
+    route.fulfill({ status: 503, json: { error: "usage_exceeded" } }),
+  );
+  await page.route("https://api.gold-api.com/**", (route) => {
+    const symbol = route.request().url().split("/").pop();
+    return goldApi[symbol]
+      ? route.fulfill({
+          json: { symbol, currency: "USD", price: goldApi[symbol] },
+        })
+      : route.abort();
+  });
+}
+
+/** Saves a gold price as the `prices` server function would. */
+export async function storeGoldPrice(filsPerGram, minutesAgo) {
+  const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const response = await fetch(`${api}/rest/v1/zewar_metal_prices`, {
+    method: "POST",
+    headers: {
+      apikey: serverKey,
+      Authorization: `Bearer ${serverKey}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates",
+    },
+    body: JSON.stringify({
+      metal: "gold",
+      fils_per_gram: filsPerGram,
+      as_of: at,
+      fetched_at: at,
+      source: "gold-api.com",
+    }),
+  });
+  expect(response.ok, "the price was stored").toBe(true);
 }
 
 const mailTo = async (email) => {

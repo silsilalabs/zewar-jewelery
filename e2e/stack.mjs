@@ -39,6 +39,7 @@ function read() {
   return JSON.stringify({
     api: status.API_URL,
     key: status.PUBLISHABLE_KEY,
+    serverKey: status.SERVICE_ROLE_KEY,
     mail: status.MAILPIT_URL,
   });
 }

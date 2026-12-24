@@ -44,12 +44,13 @@ Rates: the live price of each metal (cached) and an optional rate for any metal 
 ## Valuation
 
 - Prices come from [xaus.com](https://xaus.com/api) (free, no key, open to browsers): fine gold in AED per gram and silver in the spot reply (120 requests a minute per address), platinum and palladium as the last daily close (20 a minute). Dollar prices convert at 3.6725 AED and 31.1035 g per troy ounce. They're fetched at most every 15 minutes and the last good prices are kept.
+- When xaus.com fails, marks its price old or is missing a metal, [gold-api.com](https://gold-api.com/docs) (free, no key, open to browsers, 6 requests a second) covers all four metals in dollars per ounce. When both fail, the app shows the newer of the device's saved prices and the ones Supabase stores every half hour, and says they're the last known ones.
 - Purity rate = fine-metal price x fineness / 1000, unless the person entered a rate for that metal and purity.
 - Value = metal weight x purity rate + stones estimate. Gain = value - price paid.
 - Break-even = (price paid - stones) / grams of fine metal: the price at which the metal covers its cost. Shown only when every priced piece is one metal.
 - Sold pieces count only toward the realised result (sold price - price paid). Given-away pieces count toward nothing.
 
-If xaus.com goes away, `src/prices.ts` is the one place to change. A second source can sit behind the same `Spot` shape. Rates a person enters keep working with no feed at all.
+To change or add a source, `src/prices.ts` is the one place: every source sits behind the same `Spot` shape, and the server's half-hourly copy uses the same file. Rates a person enters keep working with no feed at all.
 
 ## Backend: its own Supabase project or Sifr's?
 
