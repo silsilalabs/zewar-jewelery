@@ -1,9 +1,11 @@
 // The signed-in app against a real Supabase: real emails, sessions, tables and photo storage.
+import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   PASSWORD,
   addPiece,
   callApi,
+  callAsServer,
   choosePassword,
   fakePrices,
   newEmail,
@@ -250,7 +252,9 @@ test("nobody can reach someone else's pieces or photos", async ({
   expect(kept.name).toBe("Private ring");
 });
 
-test("a signed-in person can make a code to connect Sifr", async ({ page }) => {
+test("a signed-in person chooses what a connected Sifr can see", async ({
+  page,
+}) => {
   await signUp(page, newEmail());
   await expect(
     page.getByText("Sifr is the Silsila Labs budget app"),
@@ -259,6 +263,34 @@ test("a signed-in person can make a code to connect Sifr", async ({ page }) => {
     "href",
     "https://qadr.silsilalabs.com/",
   );
+  const box = (name) => page.getByRole("checkbox", { name });
+  const jewellery = box(/^Jewellery and metals/);
+  const investments = box(/^Stocks and ETFs/);
+  const property = box(/^Property/);
+  await expect(jewellery).toBeChecked();
+  await expect(investments).not.toBeChecked();
+  await expect(property).not.toBeChecked();
+  // By keyboard: on a phone the bottom bar can cover a box that is only just in view.
+  await investments.press("Space");
   await page.getByRole("button", { name: "Connect Sifr" }).click();
-  await expect(page.getByText(/^ZW(-[2-9A-Z]{4}){3}$/)).toBeVisible();
+  const shown = page.getByText(/^ZW(-[2-9A-Z]{4}){3}$/);
+  await expect(shown).toBeVisible();
+
+  // Trade the code as Sifr's server would. The new link shares what was ticked.
+  await callAsServer("/rest/v1/rpc/zewar_exchange_link_code", "POST", {
+    p_code: await shown.textContent(),
+    p_token_hash: randomBytes(32).toString("hex"),
+  });
+  await expect(page.getByText("Sifr is connected since")).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(investments).toBeChecked();
+  await expect(property).not.toBeChecked();
+
+  const saved = page.waitForResponse(/zewar_set_link_sharing/);
+  await property.press("Space");
+  await saved;
+  await page.reload();
+  await expect(property).toBeChecked();
+  await expect(investments).toBeChecked();
 });

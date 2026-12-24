@@ -14,7 +14,7 @@ test.beforeEach(({ page }) => fakePrices(page));
 
 async function addInvestment(page, name, fill = async () => {}) {
   await page.goto("/#/investments/new");
-  await page.getByLabel("Name").fill(name);
+  await page.getByRole("textbox", { name: "Name" }).fill(name);
   await fill();
   await page.getByRole("button", { name: "Add investment" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -111,7 +111,7 @@ test("an investment can be renamed and deleted", async ({ page }) => {
   await addRecord(page, "Bought", { Units: "1", "Price of one unit": "10" });
   await expect(value(page)).toBeVisible();
   await page.goto(`/#/investments/${id}/edit`);
-  await page.getByLabel("Name").fill("New name");
+  await page.getByRole("textbox", { name: "Name" }).fill("New name");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(
     page.getByRole("heading", { name: "New name", level: 1 }),
@@ -231,7 +231,7 @@ test("a property is recorded, and zakat counts any mix of what's owned", async (
   await page.getByRole("button", { name: /Kind/ }).click();
   await page.getByRole("option", { name: "Property" }).click();
   await expect(page.getByLabel("Ticker")).toHaveCount(0);
-  await page.getByLabel("Name").fill("Test flat");
+  await page.getByRole("textbox", { name: "Name" }).fill("Test flat");
   await page.getByRole("button", { name: /What it's for/ }).click();
   await page.getByRole("option", { name: "To sell on" }).click();
   await page.getByRole("button", { name: "Add investment" }).click();
@@ -326,7 +326,9 @@ test("a stock is found by name, and its details and price fill in", async ({
     page.getByRole("button", { name: /AAPL · Stock · US/ }),
   ).toBeVisible();
   await search.press("Enter");
-  await expect(page.getByLabel("Name")).toHaveValue("Apple Inc.");
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Apple Inc.",
+  );
   await expect(page.getByLabel("Ticker")).toHaveValue("AAPL");
   await expect(price).toHaveValue("250.5");
   expect(asked).toEqual(["AAPL"]);
@@ -358,12 +360,27 @@ test("a stock that isn't in the list can be added by hand", async ({
   await search.fill("Zzyzx Private Holding");
   await expect(page.getByText("Nothing in the list matches")).toBeVisible();
   await page.getByRole("button", { name: /^Add .* yourself$/ }).click();
-  await expect(page.getByLabel("Name")).toHaveValue("Zzyzx Private Holding");
-  await expect(page.getByLabel("Name")).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Zzyzx Private Holding",
+  );
+  await expect(page.getByRole("textbox", { name: "Name" })).toBeFocused();
   await expect(page.getByLabel("Ticker")).toHaveValue("");
   await expect(page.getByLabel("Price of one unit now (USD)")).toHaveValue("");
   await page.getByLabel("Price of one unit now").fill("12.5");
   await page.getByRole("button", { name: "Add investment" }).click();
   await addRecord(page, "Bought", { Units: "2", "Price of one unit": "10" });
   await expect(value(page)).toContainText("AED 91.81");
+});
+
+test("an investment can be kept out of Sifr", async ({ page }) => {
+  await signUp(page, newEmail());
+  const count = page.getByRole("checkbox", { name: /^Count in Sifr/ });
+  await addInvestment(page, "Private Company", async () => {
+    await expect(count).toBeChecked();
+    await count.press("Space");
+  });
+  await page.reload();
+  await expect(page.getByText("Not counted in Sifr's Net Worth")).toBeVisible();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(count).not.toBeChecked();
 });

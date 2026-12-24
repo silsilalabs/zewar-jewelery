@@ -188,7 +188,8 @@ test("the demo's investments are valid and add up", () => {
 });
 
 test("a holding survives the trip to rows and back", () => {
-  for (const h of demoHoldings(now)) {
+  const demo = demoHoldings(now);
+  for (const h of [...demo, { ...demo[0], includeInSifr: false }]) {
     const back = rowToHolding({
       ...holdingToRow(h),
       created_at: h.created,

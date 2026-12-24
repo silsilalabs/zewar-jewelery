@@ -111,6 +111,8 @@ export type Holding = {
   notes: string;
   /** Property only. */
   use: PropertyUse | null;
+  /** Whether a connected Sifr may see it, once its kind is shared. */
+  includeInSifr: boolean;
   entries: Entry[];
   created: string;
   updated: string;
@@ -367,6 +369,7 @@ export function blankHolding(now: Date): Holding {
     rate: FIXED_RATES.USD,
     notes: "",
     use: null,
+    includeInSifr: true,
     entries: [],
     created: stamp,
     updated: stamp,
@@ -468,6 +471,7 @@ export function normalizeHolding(raw: unknown): Holding | null {
         : Object.hasOwn(PROPERTY_USES, String(r.use))
           ? (r.use as PropertyUse)
           : "home",
+    includeInSifr: r.includeInSifr !== false,
     entries: inOrder(entries as Entry[]),
     created,
     updated: stamp(r.updated) ?? created,

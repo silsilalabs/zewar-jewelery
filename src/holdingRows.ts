@@ -30,6 +30,7 @@ export type HoldingRow = {
   rate_e6: number;
   notes: string;
   property_use: string | null;
+  include_in_sifr?: boolean;
 };
 
 /** What reading a holding returns: its columns, with its entries inside. */
@@ -55,6 +56,7 @@ export function holdingToRow(holding: Holding): HoldingRow {
     rate_e6: holding.rate,
     notes: holding.notes.slice(0, 4000),
     property_use: holding.use,
+    include_in_sifr: holding.includeInSifr,
   };
 }
 
@@ -88,6 +90,7 @@ export function rowToHolding(row: StoredHolding): Holding | null {
     rate: row.rate_e6,
     notes: row.notes,
     use: row.property_use,
+    includeInSifr: row.include_in_sifr,
     created: row.created_at,
     updated: row.updated_at,
     entries: row.entries.map((entry) => ({
