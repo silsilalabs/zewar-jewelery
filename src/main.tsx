@@ -223,6 +223,7 @@ function App() {
           <ZakatPage
             key={demo ? "demo" : "account"}
             pieces={pieces}
+            holdings={holdings}
             rates={rates}
             demo={demo !== null}
           />

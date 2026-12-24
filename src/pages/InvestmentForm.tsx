@@ -19,12 +19,13 @@ import {
   HOLDING_KINDS,
   MARKETS,
   PRICE_PLACES,
+  PROPERTY_USES,
   blankHolding,
   decimalText,
   fixedRate,
   marketCurrency,
 } from "../holdings.ts";
-import type { Holding, HoldingKind, Market } from "../holdings.ts";
+import type { Holding, HoldingKind, Market, PropertyUse } from "../holdings.ts";
 import { hrefFor } from "../settings.ts";
 import type { HoldingsState } from "../useHoldings.ts";
 import { PageHeader } from "../ui.tsx";
@@ -87,6 +88,22 @@ export function InvestmentForm({
   const change = (next: Partial<Holding>) => setDraft({ ...draft, ...next });
   // Amounts already recorded are in this currency, so it can't change under them.
   const locked = draft.entries.length > 0 || draft.price !== null;
+  const property = draft.kind === "property";
+  function changeKind(kind: HoldingKind) {
+    if ((kind === "property") === property) return change({ kind });
+    change(
+      kind === "property"
+        ? {
+            kind,
+            use: "home",
+            market: "other",
+            currency: "AED",
+            ticker: "",
+            broker: "",
+          }
+        : { kind, use: null, market: "us", currency: "USD" },
+    );
+  }
   const back = id
     ? { href: hrefFor({ name: "investment", id }), label: draft.name }
     : { href: hrefFor({ name: "investments" }), label: "Investments" };
@@ -144,7 +161,11 @@ export function InvestmentForm({
             <Grid minItemWidth="15rem" gap="4">
               <TextField
                 label="Name"
-                hint="The company or fund."
+                hint={
+                  property
+                    ? "Something you'll recognise, like Marina flat."
+                    : "The company or fund."
+                }
                 autoComplete="off"
                 maxLength={120}
                 value={draft.name}
@@ -154,37 +175,62 @@ export function InvestmentForm({
               <Select
                 label="Kind"
                 value={draft.kind}
-                onChange={(kind) => change({ kind: kind as HoldingKind })}
-                options={choices(HOLDING_KINDS)}
+                disabled={locked && property}
+                onChange={(kind) => changeKind(kind as HoldingKind)}
+                // Shares can't become a property once there are records.
+                options={choices(HOLDING_KINDS).filter(
+                  ({ value }) => !locked || property || value !== "property",
+                )}
               />
-              <TextField
-                label="Ticker"
-                hint="Its short code on the market, like AAPL."
-                optional
-                autoComplete="off"
-                maxLength={20}
-                value={draft.ticker}
-                onChange={(e) => change({ ticker: e.target.value })}
-              />
-              <Select
-                label="Market"
-                value={draft.market}
-                disabled={locked}
-                hint={
-                  locked
-                    ? "Fixed once you've recorded something, because your amounts are in its currency."
-                    : undefined
-                }
-                onChange={(value) => {
-                  const market = value as Market;
-                  change({ market, currency: marketCurrency(market) ?? "" });
-                }}
-                options={choices(MARKETS)}
-              />
+              {property && (
+                <Select
+                  label="What it's for"
+                  hint="Zakat counts only property you mean to sell on."
+                  value={draft.use ?? "home"}
+                  onChange={(use) => change({ use: use as PropertyUse })}
+                  options={choices(PROPERTY_USES)}
+                />
+              )}
+              {!property && (
+                <>
+                  {" "}
+                  <TextField
+                    label="Ticker"
+                    hint="Its short code on the market, like AAPL."
+                    optional
+                    autoComplete="off"
+                    maxLength={20}
+                    value={draft.ticker}
+                    onChange={(e) => change({ ticker: e.target.value })}
+                  />
+                  <Select
+                    label="Market"
+                    value={draft.market}
+                    disabled={locked}
+                    hint={
+                      locked
+                        ? "Fixed once you've recorded something, because your amounts are in its currency."
+                        : undefined
+                    }
+                    onChange={(value) => {
+                      const market = value as Market;
+                      change({
+                        market,
+                        currency: marketCurrency(market) ?? "",
+                      });
+                    }}
+                    options={choices(MARKETS)}
+                  />
+                </>
+              )}
               {draft.market === "other" && (
                 <TextField
                   label="Currency"
-                  hint="Three letters, like GBP, EUR or SAR."
+                  hint={
+                    locked
+                      ? "Fixed once you've recorded something."
+                      : "Three letters, like GBP, EUR or SAR."
+                  }
                   autoComplete="off"
                   maxLength={3}
                   disabled={locked}
@@ -202,15 +248,17 @@ export function InvestmentForm({
                 error={problems.rate}
                 when="today"
               />
-              <TextField
-                label="Broker"
-                hint="Where you hold it."
-                optional
-                autoComplete="off"
-                maxLength={120}
-                value={draft.broker}
-                onChange={(e) => change({ broker: e.target.value })}
-              />
+              {!property && (
+                <TextField
+                  label="Broker"
+                  hint="Where you hold it."
+                  optional
+                  autoComplete="off"
+                  maxLength={120}
+                  value={draft.broker}
+                  onChange={(e) => change({ broker: e.target.value })}
+                />
+              )}
             </Grid>
             <TextArea
               label="Notes"

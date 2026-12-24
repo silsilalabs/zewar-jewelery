@@ -1,6 +1,6 @@
 # Zewar
 
-Zewar is a Silsila Labs app for keeping a record of what you own as an investment: gold, silver, platinum and palladium, as jewellery or as coins and bars, and stocks and ETFs. It shows what everything is worth today against what you paid. It is a record only: it never connects to a broker or places a trade. It can also feed a summary into Sifr, the Silsila Labs budget app, so your metals show in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
+Zewar is a Silsila Labs app for keeping a record of what you own as an investment: gold, silver, platinum and palladium, as jewellery or as coins and bars, stocks, ETFs and property. It shows what everything is worth today against what you paid. It is a record only: it never connects to a broker or places a trade. It can also feed a summary into Sifr, the Silsila Labs budget app, so your metals show in your net worth there. See [docs/sifr-link.md](docs/sifr-link.md).
 
 Zewar needs an account. People sign in with an email and password or with Google, and their pieces and photos are kept in their account in Supabase. Signed out, every address shows the sign-in screen, which also offers **Explore the demo**: a sample collection (gold in several karats, silver, platinum, coins and bars, with illustrations) held in memory, so nothing is saved and no account is needed. It lasts until the tab is closed or reloaded, and `src/demo.ts` holds its pieces. Signed in, the app follows Sifr's layout: a sidebar with the account and settings pinned at the bottom on wide screens, and a bottom bar with a More sheet on phones. Pieces left in a browser by the earliest on-device version can be moved into the account from the Account page. The plan is in [docs/plan.md](docs/plan.md).
 
@@ -9,9 +9,10 @@ Zewar needs an account. People sign in with an email and password or with Google
 - **Pieces:** name, type, metal (gold, silver, platinum, palladium), purity (gold by karat, the others by fineness such as 925 sterling or 950 platinum), metal weight and total weight, purchase date and shop, total paid, making charges, an estimate for stones, condition, status (owned, sold, given away), tags, notes and up to 12 photos.
 - **Coins and bars:** a coin or bar is a piece too, with its mint or brand and serial number. The premium over metal value takes the place of making charges.
 - **Investments:** stocks and ETFs on any market, with every purchase, sale, fee and dividend, and the profit they add up to. You enter prices yourself. With your own free Twelve Data key, US ones update on their own.
+- **Property:** what you paid, buying costs, money put in since, rent, and your own estimate of what it's worth.
 - **Portfolio:** what everything is worth today, what you paid, the gain or loss, a breakdown by metal and purity, sold pieces against their cost, and, when you hold one metal, the fine-metal price at which your collection covers what you paid.
 - **Rates:** the live price in AED per gram for each metal and purity. You can enter the rate your jeweller quotes for any of them and Zewar uses it in place of the live price.
-- **Zakat:** an estimate of zakat on your gold and silver at today's prices, against the gold (85 g) or silver (595 g) nisab, with worn jewellery counted or left out as you choose. It's arithmetic, not a ruling.
+- **Zakat:** an estimate at today's prices on any mix you tick of worn jewellery, coins, bars and savings, stocks and ETFs, and property, against the gold (85 g) or silver (595 g) nisab. It's arithmetic, not a ruling.
 - **Your records:** download a JSON copy of every piece (without photos) and investment, and add them back from one.
 
 ## Run it
@@ -41,7 +42,9 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 - Totals are in dirhams. Dollars convert at the peg. For any other currency you type the exchange rate, for each entry and for today, so profit includes the currency's own rise or fall.
 - Bonus shares, and the extra shares from a split, are a purchase at a price of 0.
 - US prices come from [Twelve Data](https://twelvedata.com/docs) with each person's own key, because its free plan is for one person's own use. See [docs/backend.md](docs/backend.md#automatic-us-prices).
-- Investments aren't in the zakat estimate or sent to Sifr yet.
+- A property is one unit priced at your own estimate. What's still owed on it isn't recorded.
+- In the zakat estimate, shares count at their full value or, for long-term ones, at [25% of it](https://nzf.org.uk/knowledge/zakat-on-share-investments-determining-a-proxy-for-calculation/). Only [property meant for resale](https://nzf.org.uk/knowledge/zakat-on-property/) counts.
+- Investments aren't sent to Sifr yet.
 
 ## Project layout
 

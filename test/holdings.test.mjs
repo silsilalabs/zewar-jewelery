@@ -11,6 +11,7 @@ import {
   normalizeHolding,
   parseDecimal,
   positionOf,
+  propertyEntryTypes,
   valueHolding,
 } from "../src/holdings.ts";
 import { createMemoryHoldings } from "../src/holdingStore.ts";
@@ -23,7 +24,7 @@ let n = 0;
 /** An entry written the way a person would say it: units, price of one, fee. */
 function entry(type, date, units, price, fee = 0, over = {}) {
   n += 1;
-  const paid = type === "dividend";
+  const paid = type === "dividend" || type === "cost";
   return {
     id: `e${n}`,
     type,
@@ -179,8 +180,8 @@ test("the demo's investments are valid and add up", () => {
     assert.equal(entriesProblem(h.entries), null, h.name);
   }
   assert.deepEqual(
-    new Set(holdings.map((h) => h.market)),
-    new Set(["us", "uae"]),
+    new Set(holdings.map((h) => h.kind)),
+    new Set(["stock", "etf", "property"]),
   );
   assert.ok(matchesHolding(holdings[0], "blbd"));
   assert.ok(!matchesHolding(holdings[0], "nothing like it"));
@@ -231,4 +232,47 @@ test("free shares count as bought and sold, though nothing was paid", () => {
   assert.equal(sold.hasSold, true);
   assert.ok(sold.profit > 0);
   assert.equal(valueHolding(holding([], 5)).hasBought, false);
+});
+
+test("a property's costs add to what was paid, and rent to its profit", () => {
+  const records = [
+    entry("buy", "2023-05-02", 1, 400000, 20000),
+    entry("cost", "2023-06-20", 0, 30000),
+    entry("dividend", "2024-06-30", 0, 32000, 2000),
+  ];
+  const home = (entries, price) =>
+    holding(entries, price, { kind: "property", use: "rent" });
+  const v = valueHolding(home(records, 500000));
+  assert.equal(v.cost, 45000000);
+  assert.equal(v.gain, 5000000);
+  assert.equal(v.income, 3000000);
+  assert.equal(v.profit, 8000000);
+  assert.equal(holdingTotals([home(records, 500000)]).rents, true);
+
+  const sale = entry("sell", "2025-01-01", 1, 500000, 10000);
+  const sold = valueHolding(home([...records, sale], null));
+  assert.equal(sold.profit, 7000000);
+  // A bill that arrives after the sale comes off the profit from it.
+  const late = entry("cost", "2025-02-01", 0, 1000);
+  const after = valueHolding(home([...records, sale, late], null));
+  assert.equal(after.profit, 6900000);
+  assert.equal(after.realized, sold.realized - 100000);
+});
+
+test("a property is bought once and sold once, whole", () => {
+  const buy = entry("buy", "2023-01-01", 1, 1);
+  const sell = entry("sell", "2024-01-01", 1, 1);
+  assert.deepEqual(propertyEntryTypes([]), ["buy"]);
+  assert.deepEqual(propertyEntryTypes([buy]), ["cost", "dividend", "sell"]);
+  assert.deepEqual(propertyEntryTypes([buy, sell]), ["cost", "dividend"]);
+});
+
+test("a property keeps what it's for in the account, and other kinds have none", () => {
+  const property = holding([], null, { kind: "property", use: "resale" });
+  const row = holdingToRow(property);
+  assert.equal(row.property_use, "resale");
+  const stored = { ...row, created_at: "", updated_at: "", entries: [] };
+  assert.equal(rowToHolding(stored).use, "resale");
+  assert.equal(rowToHolding({ ...stored, property_use: "yacht" }).use, "home");
+  assert.equal(rowToHolding({ ...stored, kind: "stock" }).use, null);
 });

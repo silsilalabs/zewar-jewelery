@@ -693,6 +693,7 @@ test("the database refuses entries that make no sense", async () => {
     );
   await add("buy", 1, 0, null);
   await add("dividend", null, null, 5);
+  await add("cost", null, null, 5);
   for (const bad of [
     ["buy", 0, 1, null],
     ["buy", 1, null, null],
@@ -700,6 +701,7 @@ test("the database refuses entries that make no sense", async () => {
     ["sell", 1, 1, 1],
     ["dividend", null, null, null],
     ["dividend", 1, 1, 1],
+    ["cost", 1, 1, null],
     ["split", 1, 1, null],
   ])
     await assert.rejects(add(...bad), /violates/, bad.join());
@@ -780,4 +782,25 @@ test("everyone's price requests are limited for each minute, on their own", asyn
   ]);
   assert.equal(await take(BOB, 1), 0);
   await assert.rejects(as(db, ALICE, sql(ALICE, 1)), /permission denied/);
+});
+
+test("only a property says what it's for, and it has to", async () => {
+  const db = await database();
+  const add = (kind, use) =>
+    as(
+      db,
+      ALICE,
+      `insert into public.zewar_holdings (kind, name, currency, rate_e6, property_use)
+        values ($1, 'Test', 'AED', 1000000, $2)`,
+      [kind, use],
+    );
+  for (const use of ["home", "rent", "resale"]) await add("property", use);
+  await add("stock", null);
+  for (const bad of [
+    ["property", null],
+    ["property", "yacht"],
+    ["stock", "home"],
+    ["boat", null],
+  ])
+    await assert.rejects(add(...bad), /violates check/, bad.join());
 });

@@ -29,6 +29,7 @@ export type HoldingRow = {
   price_source: string;
   rate_e6: number;
   notes: string;
+  property_use: string | null;
 };
 
 /** What reading a holding returns: its columns, with its entries inside. */
@@ -53,6 +54,7 @@ export function holdingToRow(holding: Holding): HoldingRow {
     price_source: holding.priceSource,
     rate_e6: holding.rate,
     notes: holding.notes.slice(0, 4000),
+    property_use: holding.use,
   };
 }
 
@@ -85,6 +87,7 @@ export function rowToHolding(row: StoredHolding): Holding | null {
     priceSource: row.price_source,
     rate: row.rate_e6,
     notes: row.notes,
+    use: row.property_use,
     created: row.created_at,
     updated: row.updated_at,
     entries: row.entries.map((entry) => ({

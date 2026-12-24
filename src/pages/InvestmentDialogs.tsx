@@ -12,12 +12,15 @@ import {
   SegmentedControl,
 } from "@silsilalabs/ui";
 import {
+  ONE_UNIT,
   PRICE_PLACES,
   UNIT_PLACES,
   decimalText,
   entriesProblem,
+  entryName,
   fixedRate,
   parseDecimal,
+  propertyEntryTypes,
 } from "../holdings.ts";
 import type { Entry, EntryType, Holding } from "../holdings.ts";
 import {
@@ -56,6 +59,47 @@ type EntryProblems = Partial<
   Record<"date" | "units" | "price" | "fee" | "rate" | "whole", string>
 >;
 
+/** What the amounts are called for each kind of record. */
+function entryWording(
+  type: EntryType,
+  property: boolean,
+  currency: string,
+): { price: string; hint?: string; fee?: string } {
+  if (type === "cost")
+    return {
+      price: `Amount (${currency})`,
+      hint: "Money put in since you bought it, such as a renovation. It adds to what you paid.",
+    };
+  if (property)
+    return type === "dividend"
+      ? {
+          price: `Rent received (${currency})`,
+          fee: `Costs taken off (${currency})`,
+        }
+      : type === "buy"
+        ? {
+            price: `Price paid (${currency})`,
+            fee: `Buying costs (${currency})`,
+          }
+        : {
+            price: `Price it sold for (${currency})`,
+            fee: `Selling costs (${currency})`,
+          };
+  return type === "dividend"
+    ? {
+        price: `Amount before tax (${currency})`,
+        fee: `Tax taken (${currency})`,
+      }
+    : {
+        price: `Price of one unit (${currency})`,
+        hint:
+          type === "buy"
+            ? "Enter 0 for bonus shares, or the extra shares from a split."
+            : undefined,
+        fee: `Fees (${currency})`,
+      };
+}
+
 export function EntryDialog({
   holding,
   entry,
@@ -68,7 +112,11 @@ export function EntryDialog({
   onSave: (entry: Entry) => Promise<void>;
   onClose: () => void;
 }) {
-  const [type, setType] = useState<EntryType>(entry?.type ?? "buy");
+  const property = holding.kind === "property";
+  const types: EntryType[] = property
+    ? propertyEntryTypes(holding.entries.filter((e) => e.id !== entry?.id))
+    : ["buy", "sell", "dividend"];
+  const [type, setType] = useState<EntryType>(entry?.type ?? types[0]);
   const [date, setDate] = useState<string | null>(entry?.date ?? today());
   const [units, setUnits] = useState(
     entry?.units ? decimalText(entry.units, UNIT_PLACES) : "",
@@ -85,22 +133,28 @@ export function EntryDialog({
   );
   const [problems, setProblems] = useState<EntryProblems>({});
   const [saving, setSaving] = useState(false);
-  const dividend = type === "dividend";
+  const amount = type === "dividend" || type === "cost";
+  const wording = entryWording(type, property, holding.currency);
   const { currency } = holding;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const found: EntryProblems = {};
-    const readUnits = dividend ? null : parseDecimal(units, UNIT_PLACES);
+    const readUnits = amount
+      ? null
+      : property
+        ? ONE_UNIT
+        : parseDecimal(units, UNIT_PLACES);
     const readPrice = parseDecimal(price, PRICE_PLACES);
-    const readFee = fee.trim() ? parseDecimal(fee, PRICE_PLACES) : 0;
+    const readFee =
+      wording.fee && fee.trim() ? parseDecimal(fee, PRICE_PLACES) : 0;
     const knownRate = readRate(currency, rate);
     if (!date) found.date = "Choose the date.";
     else if (date > today()) found.date = "That date is in the future.";
-    if (!dividend && !readUnits)
+    if (!amount && !readUnits)
       found.units = "Enter how many units, like 10 or 2.5.";
     if (readPrice === null)
-      found.price = dividend ? "Enter an amount, like 12.50." : PRICE_ERROR;
+      found.price = amount ? "Enter an amount, like 12.50." : PRICE_ERROR;
     if (readFee === null)
       found.fee = "Enter an amount, like 5, or leave it empty.";
     if (knownRate === null) found.rate = RATE_ERROR;
@@ -110,8 +164,8 @@ export function EntryDialog({
         type,
         date: date!,
         units: readUnits,
-        price: dividend ? null : readPrice,
-        amount: dividend ? readPrice : null,
+        price: amount ? null : readPrice,
+        amount: amount ? readPrice : null,
         fee: readFee!,
         rate: knownRate!,
         created: entry?.created ?? new Date().toISOString(),
@@ -152,11 +206,10 @@ export function EntryDialog({
           fullWidth
           value={type}
           onChange={setType}
-          options={[
-            { value: "buy", label: "Bought" },
-            { value: "sell", label: "Sold" },
-            { value: "dividend", label: "Dividend" },
-          ]}
+          options={types.map((value) => ({
+            value,
+            label: entryName(holding.kind, value),
+          }))}
         />
         <DatePicker
           label="Date"
@@ -164,7 +217,7 @@ export function EntryDialog({
           onChange={setDate}
           error={problems.date}
         />
-        {!dividend && (
+        {!amount && !property && (
           <DecimalField
             label="Units"
             hint="Parts of a unit are fine."
@@ -174,27 +227,21 @@ export function EntryDialog({
           />
         )}
         <DecimalField
-          label={
-            dividend
-              ? `Amount before tax (${currency})`
-              : `Price of one unit (${currency})`
-          }
-          hint={
-            type === "buy"
-              ? "Enter 0 for bonus shares, or the extra shares from a split."
-              : undefined
-          }
+          label={wording.price}
+          hint={wording.hint}
           value={price}
           onChange={setPrice}
           error={problems.price}
         />
-        <DecimalField
-          label={dividend ? `Tax taken (${currency})` : `Fees (${currency})`}
-          optional
-          value={fee}
-          onChange={setFee}
-          error={problems.fee}
-        />
+        {wording.fee && (
+          <DecimalField
+            label={wording.fee}
+            optional
+            value={fee}
+            onChange={setFee}
+            error={problems.fee}
+          />
+        )}
         <RateField
           currency={currency}
           value={rate}
@@ -218,6 +265,7 @@ export function PriceDialog({
   onSave: (holding: Holding) => Promise<void>;
   onClose: () => void;
 }) {
+  const what = holding.kind === "property" ? "value" : "price";
   const [price, setPrice] = useState(
     holding.price === null ? "" : decimalText(holding.price, PRICE_PLACES),
   );
@@ -251,7 +299,7 @@ export function PriceDialog({
       onClose();
     } catch {
       setSaving(false);
-      setProblems({ whole: "The price couldn't be saved. Try again." });
+      setProblems({ whole: `The ${what} couldn't be saved. Try again.` });
     }
   }
 
@@ -259,13 +307,17 @@ export function PriceDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Update the price"
+      title={`Update the ${what}`}
       description={holding.name}
       size="sm"
     >
       <Form onSubmit={submit}>
         <DecimalField
-          label={`Price of one unit now (${holding.currency})`}
+          label={
+            what === "value"
+              ? `What it would sell for today (${holding.currency})`
+              : `Price of one unit now (${holding.currency})`
+          }
           value={price}
           onChange={setPrice}
           error={problems.price}

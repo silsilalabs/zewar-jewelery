@@ -192,7 +192,7 @@ function Everything({
           )}
           {investments.income > 0 && (
             <Stat
-              label="Dividends"
+              label={investments.rents ? "Dividends and rent" : "Dividends"}
               value={<Money fils={investments.income} />}
             />
           )}
