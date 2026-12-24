@@ -14,3 +14,8 @@ verify_jwt = false
 # when prices were saved in the last ten minutes, so anyone calling it changes nothing.
 [functions.prices]
 verify_jwt = false
+
+# Called by the app. It checks who is signed in itself, and only ever touches that
+# person's own key and investments.
+[functions.stock-prices]
+verify_jwt = false
