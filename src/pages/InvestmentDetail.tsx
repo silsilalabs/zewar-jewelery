@@ -23,11 +23,12 @@ import {
 } from "@silsilalabs/ui";
 import type { TableColumn } from "@silsilalabs/ui";
 import {
-  ENTRY_TYPES,
   HOLDING_KINDS,
   MARKETS,
+  PROPERTY_USES,
   entriesProblem,
   entryFils,
+  entryName,
   formatPrice,
   formatUnits,
   inOrder,
@@ -86,6 +87,7 @@ export function InvestmentDetail({
       </div>
     );
   }
+  const property = holding.kind === "property";
   const close = () => setOpen(null);
 
   function askToDelete(entry: Entry) {
@@ -93,7 +95,9 @@ export function InvestmentDetail({
     const left = holding!.entries.filter((e) => e.id !== entry.id);
     if (entriesProblem(left))
       setProblem(
-        "That purchase can't be deleted, because units from it were sold later. Delete the sale first.",
+        `That purchase can't be deleted, because ${
+          property ? "it" : "units from it"
+        } ${property ? "was" : "were"} sold later. Delete the sale first.`,
       );
     else {
       setProblem(null);
@@ -122,7 +126,9 @@ export function InvestmentDetail({
         description={[
           holding.ticker,
           HOLDING_KINDS[holding.kind],
-          MARKETS[holding.market],
+          property
+            ? PROPERTY_USES[holding.use ?? "home"]
+            : MARKETS[holding.market],
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -136,7 +142,7 @@ export function InvestmentDetail({
           </ButtonLink>
         }
       />
-      {holding.entries.length > 0 && (
+      {holding.entries.some((e) => e.type === "buy") && (
         <Value holding={holding} onPrice={() => setOpen({ what: "price" })} />
       )}
       {problem && <Alert tone="warning">{problem}</Alert>}
@@ -160,7 +166,11 @@ export function InvestmentDetail({
           <PanelBody>
             <EmptyState
               title="Add what you bought"
-              description="Enter the date, how many units and the price you paid. Add each purchase on its own, then any sales and dividends."
+              description={
+                property
+                  ? "Enter the date and the price you paid. Then add any costs since, such as a renovation, and any rent."
+                  : "Enter the date, how many units and the price you paid. Add each purchase on its own, then any sales and dividends."
+              }
               action={
                 <Button
                   variant="primary"
@@ -176,11 +186,11 @@ export function InvestmentDetail({
           <PanelBleed>
             <Table
               ariaLabel="Bought, sold and paid out"
-              columns={entryColumns(holding.currency)}
+              columns={entryColumns(holding)}
               rows={inOrder(holding.entries).reverse()}
               getRowId={(entry) => entry.id}
               rowActions={(entry) => {
-                const what = `${ENTRY_TYPES[entry.type].toLowerCase()} on ${day(entry.date)}`;
+                const what = `${entryName(holding.kind, entry.type).toLowerCase()} on ${day(entry.date)}`;
                 return (
                   <Inline gap="1">
                     <IconButton
@@ -255,7 +265,7 @@ export function InvestmentDetail({
         onOpenChange={(next) => !next && close()}
         tone="danger"
         title="Delete this investment?"
-        description="Everything recorded for it is deleted too, including past sales and dividends. If you sold it, record the sale instead. This can't be undone."
+        description="Everything recorded for it is deleted too, including past sales and money it paid out. If you sold it, record the sale instead. This can't be undone."
         confirmLabel="Delete"
         cancelLabel="Keep it"
         onConfirm={async () => {
@@ -276,6 +286,7 @@ function Value({
 }) {
   const v = valueHolding(holding);
   const held = v.units > 0;
+  const property = holding.kind === "property";
   return (
     <Panel aria-labelledby="value-title">
       <PanelBody>
@@ -311,7 +322,7 @@ function Value({
                 label="You paid"
                 value={<Money fils={v.cost} size="lg" />}
               />
-              <Stat label="Units" value={formatUnits(v.units)} />
+              {!property && <Stat label="Units" value={formatUnits(v.units)} />}
             </>
           )}
           {v.hasSold && (
@@ -321,7 +332,10 @@ function Value({
             />
           )}
           {v.income > 0 && (
-            <Stat label="Dividends" value={<Money fils={v.income} />} />
+            <Stat
+              label={property ? "Rent" : "Dividends"}
+              value={<Money fils={v.income} />}
+            />
           )}
           {held && v.profit !== null && (v.hasSold || v.income > 0) && (
             <Stat
@@ -334,15 +348,19 @@ function Value({
           <Inline gap="3" align="center" wrap>
             <Text variant="caption" tone="muted">
               {holding.price === null || !holding.priceAt
-                ? "Add today's price to see what it's worth."
-                : `${formatPrice(holding.price, holding.currency)} a unit, ${
-                    holding.priceSource === "twelvedata"
-                      ? "from Twelve Data"
-                      : "entered"
-                  } ${timeAgo(holding.priceAt)}.`}
+                ? property
+                  ? "Add your own estimate of what it would sell for today."
+                  : "Add today's price to see what it's worth."
+                : property
+                  ? `Your estimate of ${formatPrice(holding.price, holding.currency)}, entered ${timeAgo(holding.priceAt)}.`
+                  : `${formatPrice(holding.price, holding.currency)} a unit, ${
+                      holding.priceSource === "twelvedata"
+                        ? "from Twelve Data"
+                        : "entered"
+                    } ${timeAgo(holding.priceAt)}.`}
             </Text>
             <Button variant="secondary" size="sm" onClick={onPrice}>
-              {holding.price === null ? "Add the price" : "Update the price"}
+              {`${holding.price === null ? "Add" : "Update"} the ${property ? "value" : "price"}`}
             </Button>
           </Inline>
         )}
@@ -351,7 +369,8 @@ function Value({
   );
 }
 
-function entryColumns(currency: string): TableColumn<Entry>[] {
+function entryColumns({ kind, currency }: Holding): TableColumn<Entry>[] {
+  const property = kind === "property";
   return [
     {
       id: "what",
@@ -359,26 +378,33 @@ function entryColumns(currency: string): TableColumn<Entry>[] {
       primary: true,
       cell: (e) => (
         <Text as="span" weight="semibold">
-          {ENTRY_TYPES[e.type]}
+          {entryName(kind, e.type)}
         </Text>
       ),
     },
     { id: "date", header: "Date", cell: (e) => day(e.date) },
-    {
-      id: "units",
-      header: "Units",
-      align: "end",
-      cell: (e) => (e.units === null ? "–" : formatUnits(e.units)),
-    },
+    ...(property
+      ? []
+      : [
+          {
+            id: "units",
+            header: "Units",
+            align: "end" as const,
+            cell: (e: Entry) => (e.units === null ? "–" : formatUnits(e.units)),
+          },
+        ]),
     {
       id: "price",
-      header: "Price",
+      header: property ? "Amount" : "Price",
       align: "end",
-      cell: (e) => (e.price === null ? "–" : formatPrice(e.price, currency)),
+      cell: (e) => {
+        const shown = e.price ?? (property ? e.amount : null);
+        return shown === null ? "–" : formatPrice(shown, currency);
+      },
     },
     {
       id: "fee",
-      header: "Fees or tax",
+      header: property ? "Fees or costs" : "Fees or tax",
       align: "end",
       cell: (e) => (e.fee ? formatPrice(e.fee, currency) : "–"),
     },

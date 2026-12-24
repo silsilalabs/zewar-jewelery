@@ -129,10 +129,10 @@ const FEATURES = [
   { icon: Gem, text: "Every piece with its photos, karat, weight and receipt" },
   {
     icon: ChartNoAxesCombined,
-    text: "Stocks and ETFs, with every buy and sale",
+    text: "Stocks, ETFs and property, with every buy and sale",
   },
   { icon: ChartLine, text: "What it's worth today against what you paid" },
-  { icon: HandCoins, text: "An estimate of zakat on your gold and silver" },
+  { icon: HandCoins, text: "An estimate of zakat on any mix of it" },
 ];
 
 /** The signed-out screen: what the app is on one side, sign-in on the other. */

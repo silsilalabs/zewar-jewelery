@@ -1,4 +1,4 @@
-// Stocks and ETFs: what was bought, sold and paid out, and the profit that makes. Pure
+// Stocks, ETFs and property: what was bought, sold and paid out, and the profit. Pure
 // functions with no browser APIs, tested in test/holdings.test.mjs.
 // Units are whole hundred-millionths, and prices, amounts, fees and exchange rates whole
 // millionths, so fractional shares and small share prices stay exact. Results are in fils.
@@ -9,15 +9,28 @@ export const PRICE_PLACES = 6;
 const UNITS = 10 ** UNIT_PLACES;
 const MICROS = 10 ** PRICE_PLACES;
 
-export type HoldingKind = "stock" | "etf";
+export type HoldingKind = "stock" | "etf" | "property";
 export const HOLDING_KINDS: Record<HoldingKind, string> = {
   stock: "Stock",
   etf: "ETF",
+  property: "Property",
 };
 export const HOLDING_KINDS_PLURAL: Record<HoldingKind, string> = {
   stock: "Stocks",
   etf: "ETFs",
+  property: "Property",
 };
+
+/** What a property is kept for. Zakat treats each differently. */
+export type PropertyUse = "home" | "rent" | "resale";
+export const PROPERTY_USES: Record<PropertyUse, string> = {
+  home: "To live in or keep",
+  rent: "To rent out",
+  resale: "To sell on",
+};
+
+/** A property is always one whole unit. */
+export const ONE_UNIT = UNITS;
 
 export type Market = "us" | "uae" | "other";
 export const MARKETS: Record<Market, string> = {
@@ -41,12 +54,23 @@ export function marketCurrency(market: Market): string | null {
   return market === "us" ? "USD" : market === "uae" ? "AED" : null;
 }
 
-export type EntryType = "buy" | "sell" | "dividend";
+export type EntryType = "buy" | "cost" | "sell" | "dividend";
 export const ENTRY_TYPES: Record<EntryType, string> = {
   buy: "Bought",
+  cost: "Cost",
   sell: "Sold",
   dividend: "Dividend",
 };
+
+/** An entry's name for its kind: money a property pays out is rent. */
+export function entryName(kind: HoldingKind, type: EntryType): string {
+  return kind === "property" && type === "dividend"
+    ? "Rent"
+    : ENTRY_TYPES[type];
+}
+
+/** Whether an entry is one amount, rather than units at a price. */
+const isAmount = (type: EntryType) => type === "dividend" || type === "cost";
 
 export type Entry = {
   id: string;
@@ -57,7 +81,7 @@ export type Entry = {
   units: number | null;
   /** The price of one unit. Buys and sales only. */
   price: number | null;
-  /** The whole payment before tax. Dividends only. */
+  /** The whole payment before tax. Dividends, rent and costs only. */
   amount: number | null;
   /** Fees, or tax taken off a dividend. */
   fee: number;
@@ -85,6 +109,8 @@ export type Holding = {
   /** Dirhams per unit of the currency today. */
   rate: number;
   notes: string;
+  /** Property only. */
+  use: PropertyUse | null;
   entries: Entry[];
   created: string;
   updated: string;
@@ -97,15 +123,22 @@ function fils(amount: number, rate: number): number {
 
 /** What an entry cost or brought in, in fils, with its fee counted. */
 export function entryFils(entry: Entry): number {
-  const gross =
-    entry.type === "dividend"
-      ? (entry.amount ?? 0) / MICROS
-      : ((entry.units ?? 0) / UNITS) * ((entry.price ?? 0) / MICROS);
+  const gross = isAmount(entry.type)
+    ? (entry.amount ?? 0) / MICROS
+    : ((entry.units ?? 0) / UNITS) * ((entry.price ?? 0) / MICROS);
   const fee = entry.fee / MICROS;
-  return fils(entry.type === "buy" ? gross + fee : gross - fee, entry.rate);
+  return fils(
+    entry.type === "buy" || entry.type === "cost" ? gross + fee : gross - fee,
+    entry.rate,
+  );
 }
 
-const TYPE_ORDER: Record<EntryType, number> = { buy: 0, sell: 1, dividend: 2 };
+const TYPE_ORDER: Record<EntryType, number> = {
+  buy: 0,
+  cost: 1,
+  sell: 2,
+  dividend: 3,
+};
 
 /** Oldest first. On one day buys come before sales, so a same-day sale has units to sell. */
 export function inOrder(entries: readonly Entry[]): Entry[] {
@@ -125,7 +158,7 @@ export type Position = {
   /** Whether anything was ever bought or sold. Shares can be free, so the amounts can't say. */
   hasBought: boolean;
   hasSold: boolean;
-  /** Fils paid for everything ever bought. */
+  /** Fils paid for everything ever bought, with costs since. */
   bought: number;
   /** Fils received for sales, after fees, and what those units had cost. */
   proceeds: number;
@@ -153,6 +186,13 @@ export function positionOf(entries: readonly Entry[]): Position {
     const amount = entryFils(entry);
     if (entry.type === "dividend") {
       p.income += amount;
+      continue;
+    }
+    if (entry.type === "cost") {
+      p.bought += amount;
+      // One that comes in after the sale counts against the sale.
+      if (p.hasSold && p.units === 0) p.soldCost += amount;
+      else p.cost += amount;
       continue;
     }
     const units = entry.units ?? 0;
@@ -229,6 +269,8 @@ export type HoldingTotals = {
   /** Made or lost on sales, and dividends, including from holdings since sold. */
   realized: number;
   income: number;
+  /** Whether some of the income is rent. */
+  rents: boolean;
   byKind: KindTotal[];
 };
 
@@ -236,10 +278,12 @@ export function holdingTotals(holdings: readonly Holding[]): HoldingTotals {
   const byKind = new Map<HoldingKind, KindTotal>();
   let realized = 0;
   let income = 0;
+  let rents = false;
   for (const holding of holdings) {
     const v = valueHolding(holding);
     realized += v.realized;
     income += v.income;
+    if (holding.kind === "property" && v.income > 0) rents = true;
     if (v.units === 0) continue;
     const total = byKind.get(holding.kind) ?? {
       kind: holding.kind,
@@ -268,6 +312,7 @@ export function holdingTotals(holdings: readonly Holding[]): HoldingTotals {
     cost: sum("cost"),
     realized,
     income,
+    rents,
     byKind: kinds,
   };
 }
@@ -321,6 +366,7 @@ export function blankHolding(now: Date): Holding {
     priceSource: "typed",
     rate: FIXED_RATES.USD,
     notes: "",
+    use: null,
     entries: [],
     created: stamp,
     updated: stamp,
@@ -360,7 +406,7 @@ export function normalizeEntry(raw: unknown): Entry | null {
   )
     return null;
   const type = r.type as EntryType;
-  const paid = type === "dividend";
+  const paid = isAmount(type);
   const units = paid ? null : whole(r.units);
   const price = paid ? null : whole(r.price);
   const amount = paid ? whole(r.amount) : null;
@@ -416,6 +462,12 @@ export function normalizeHolding(raw: unknown): Holding | null {
     priceSource: r.priceSource === "twelvedata" ? "twelvedata" : "typed",
     rate,
     notes: text(r.notes, 4000),
+    use:
+      r.kind !== "property"
+        ? null
+        : Object.hasOwn(PROPERTY_USES, String(r.use))
+          ? (r.use as PropertyUse)
+          : "home",
     entries: inOrder(entries as Entry[]),
     created,
     updated: stamp(r.updated) ?? created,
@@ -428,6 +480,17 @@ export function entriesProblem(entries: readonly Entry[]): string | null {
   return oversold
     ? `The sale on ${oversold} is for more units than you held that day.`
     : null;
+}
+
+/**
+ * The records that can be added to a property: it's bought and sold once, whole, and money
+ * put in between is a cost.
+ */
+export function propertyEntryTypes(others: readonly Entry[]): EntryType[] {
+  const bought = others.some((e) => e.type === "buy");
+  const sold = others.some((e) => e.type === "sell");
+  if (!bought) return ["buy"];
+  return sold ? ["cost", "dividend"] : ["cost", "dividend", "sell"];
 }
 
 export function matchesHolding(holding: Holding, query: string): boolean {

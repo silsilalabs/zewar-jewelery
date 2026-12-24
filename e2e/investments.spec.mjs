@@ -222,3 +222,66 @@ test("a purchase whose units were sold can't be deleted before the sale", async 
   await expect(page.getByText("Delete the sale first")).toBeVisible();
   await expect(purchases).toHaveCount(1);
 });
+
+test("a property is recorded, and zakat counts any mix of what's owned", async ({
+  page,
+}) => {
+  await signUp(page, newEmail());
+  await page.goto("/#/investments/new");
+  await page.getByRole("button", { name: /Kind/ }).click();
+  await page.getByRole("option", { name: "Property" }).click();
+  await expect(page.getByLabel("Ticker")).toHaveCount(0);
+  await page.getByLabel("Name").fill("Test flat");
+  await page.getByRole("button", { name: /What it's for/ }).click();
+  await page.getByRole("option", { name: "To sell on" }).click();
+  await page.getByRole("button", { name: "Add investment" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Test flat", level: 1 }),
+  ).toBeVisible();
+
+  const record = async (type, fields) => {
+    await page.getByRole("button", { name: "Add a record" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: type }).click();
+    for (const [label, text] of Object.entries(fields))
+      await dialog.getByLabel(label).fill(text);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await record("Bought", { "Price paid": "400000", "Buying costs": "20000" });
+  await record("Cost", { Amount: "30000" });
+  await record("Rent", { "Rent received": "12000" });
+  await setPrice(page, "Add the value", {
+    "What it would sell for today": "500000",
+  });
+  await expect(value(page)).toContainText("500,000.00");
+  await expect(value(page)).toContainText("450,000.00");
+  await expect(value(page)).toContainText("62,000.00");
+
+  await addInvestment(page, "Test shares", async () => {
+    await page.getByRole("button", { name: /Market/ }).click();
+    await page.getByRole("option", { name: /^UAE/ }).click();
+  });
+  await addRecord(page, "Bought", {
+    Units: "1000",
+    "Price of one unit": "90",
+  });
+  await setPrice(page, "Add the price", { "Price of one unit now": "100" });
+
+  await page.goto("/#/zakat");
+  const estimate = page.getByRole("region", { name: "Estimate" });
+  const property = page.getByRole("checkbox", { name: /Property to sell on/ });
+  const stocks = page.getByRole("checkbox", { name: /Stocks and ETFs/ });
+  await expect(estimate).toContainText("15,000.00"); // 2.5% of 600,000
+  await stocks.uncheck({ force: true });
+  await expect(estimate).toContainText("12,500.00");
+  await stocks.check({ force: true });
+  await property.uncheck({ force: true });
+  await expect(estimate).toContainText("2,500.00");
+  await page.getByText("25% of their value").click();
+  await expect(estimate).toContainText("25,000.00");
+  // The choices are remembered.
+  await page.reload();
+  await expect(property).not.toBeChecked();
+  await expect(estimate).toContainText("25,000.00");
+});

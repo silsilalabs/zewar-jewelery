@@ -242,7 +242,7 @@ const RATE = { USD: 3_672_500, AED: 1_000_000 };
 /** Made-up companies and funds. Units and prices are written as people would say them. */
 const INVESTMENTS: (Pick<
   Holding,
-  "id" | "kind" | "name" | "ticker" | "market" | "broker" | "notes"
+  "id" | "kind" | "name" | "ticker" | "market" | "broker" | "notes" | "use"
 > & {
   currency: keyof typeof RATE;
   priceNow: number;
@@ -257,6 +257,7 @@ const INVESTMENTS: (Pick<
     currency: "USD",
     broker: "Example Brokers",
     notes: "Bought in two goes, then sold a few.",
+    use: null,
     priceNow: 125,
     // Type, date, units, price of one (or the whole dividend), fee or tax.
     entries: [
@@ -275,6 +276,7 @@ const INVESTMENTS: (Pick<
     currency: "AED",
     broker: "Example Brokers",
     notes: "",
+    use: null,
     priceNow: 2.61,
     entries: [
       ["buy", "2023-11-20", 4000, 2.35, 25],
@@ -290,11 +292,29 @@ const INVESTMENTS: (Pick<
     currency: "USD",
     broker: "Example Brokers",
     notes: "A little every few months.",
+    use: null,
     priceNow: 88.4,
     entries: [
       ["buy", "2024-01-08", 25.5, 71.2, 1],
       ["buy", "2024-07-08", 24.25, 76.9, 1],
       ["buy", "2025-01-08", 22.75, 82.35, 1],
+    ],
+  },
+  {
+    id: "demo-property",
+    kind: "property",
+    name: "Studio by the creek",
+    ticker: "",
+    market: "other",
+    currency: "AED",
+    broker: "",
+    notes: "Rented out until it's sold.",
+    use: "resale",
+    priceNow: 520000,
+    entries: [
+      ["buy", "2023-05-02", 1, 430000, 19500],
+      ["cost", "2023-06-20", 0, 14000, 0],
+      ["dividend", "2025-06-30", 0, 32000, 2500],
     ],
   },
 ];
@@ -312,7 +332,7 @@ export function demoHoldings(now: Date): Holding[] {
       priceAt: now.toISOString(),
       entries: inOrder(
         entries.map(([type, date, units, price, fee], i) => {
-          const paid = type === "dividend";
+          const paid = type === "dividend" || type === "cost";
           return {
             id: `${holding.id}-${i + 1}`,
             type,

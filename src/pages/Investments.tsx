@@ -67,7 +67,7 @@ export function InvestmentsPage({
     <div className="page">
       <PageHeader
         title="Your investments"
-        description="Stocks and ETFs, with what you paid and what they're worth."
+        description="Stocks, ETFs and property, with what you paid and what they're worth."
         actions={list?.length ? add : undefined}
       />
       {holdings.error && <Alert tone="danger">{holdings.error}</Alert>}
@@ -85,7 +85,7 @@ export function InvestmentsPage({
         <EmptyState
           headingLevel={2}
           title="Add your first investment"
-          description="Record what you bought and what you paid, and see your profit as the price changes. Any market works."
+          description="Record what you bought and what you paid, and see your profit as the price changes. Any market works, and property too."
           action={add}
         />
       ) : (
@@ -134,7 +134,9 @@ export function InvestmentsPage({
                           {[
                             holding.ticker,
                             HOLDING_KINDS[holding.kind],
-                            v.units > 0 && `${formatUnits(v.units)} units`,
+                            v.units > 0 &&
+                              holding.kind !== "property" &&
+                              `${formatUnits(v.units)} units`,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
