@@ -37,9 +37,12 @@ import {
   pieceProblems,
   STATUSES,
 } from "../pieces.ts";
+import { iconAfterTypeChange } from "../pieceIcons.ts";
+import type { PieceIconId } from "../pieceIcons.ts";
 import { shrinkPhoto } from "../store.ts";
 import type { PiecesState } from "../usePieces.ts";
 import { PageHeader, Photo } from "../ui.tsx";
+import { IconPicker } from "./IconPicker.tsx";
 
 type Draft = {
   name: string;
@@ -64,6 +67,7 @@ type Draft = {
   soldPrice: number | null;
   notes: string;
   tags: string[];
+  icon: PieceIconId | null;
 };
 
 const grams = (mg: number | null) => (mg ? String(mg / 1000) : "");
@@ -91,6 +95,7 @@ function draftFrom(piece: Piece): Draft {
     soldPrice: piece.soldPrice,
     notes: piece.notes,
     tags: tidyTags(piece.tags),
+    icon: piece.icon,
   };
 }
 
@@ -151,6 +156,7 @@ function pieceFrom(
     soldPrice: d.status === "sold" ? d.soldPrice : null,
     notes: d.notes.trim(),
     tags: d.tags,
+    icon: d.icon,
     photoIds,
   };
   const checks = pieceProblems(piece);
@@ -339,7 +345,8 @@ export function PieceForm({
       const fineness = isStandard(metal, Number(d.fineness))
         ? d.fineness
         : String(defaultFineness(metal, type));
-      return { ...d, metal, type, fineness };
+      const icon = iconAfterTypeChange(d.icon, d.type, type);
+      return { ...d, metal, type, fineness, icon };
     });
   }
 
@@ -465,6 +472,19 @@ export function PieceForm({
               value={draft.notes}
               onChange={(e) => set("notes", e.target.value)}
               containerClassName="piece-notes"
+            />
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeading
+            title="Icon"
+            subtitle="Shown in your list when the piece has no photo."
+          />
+          <PanelBody>
+            <IconPicker
+              type={draft.type}
+              value={draft.icon}
+              onChange={(icon) => set("icon", icon)}
             />
           </PanelBody>
         </Panel>

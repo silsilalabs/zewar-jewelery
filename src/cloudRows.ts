@@ -25,6 +25,7 @@ export type PieceRow = {
   sold_price: number | null;
   notes: string;
   tags: string[];
+  icon?: string | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -93,6 +94,7 @@ export function pieceToRow(piece: Piece): PieceRow {
     sold_price: piece.status === "sold" ? (piece.soldPrice ?? 0) : null,
     notes: piece.notes.slice(0, 4000),
     tags: piece.tags.slice(0, 20),
+    icon: piece.icon,
   };
 }
 
@@ -126,6 +128,7 @@ export function rowToPiece(
     soldPrice: row.sold_price === null ? null : Number(row.sold_price),
     notes: row.notes,
     tags: row.tags,
+    icon: row.icon,
     photoIds: [...photos]
       .filter((p) => p.piece_id === row.id)
       .sort((a, b) => a.position - b.position)
