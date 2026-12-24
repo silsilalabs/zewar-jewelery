@@ -20,6 +20,7 @@ import {
   authRedirectFrom,
   googleSignInEnabled,
 } from "./backend.ts";
+import { hrefFor, routeFrom } from "./settings.ts";
 import { getSupabase, supabaseConfig } from "./supabase.ts";
 import googleMark from "./assets/google.svg";
 
@@ -31,6 +32,12 @@ const SUBMIT: Record<Mode, string> = {
   signup: "Create account",
   reset: "Send reset link",
 };
+
+/** Signing in opens the collection, not the account page. Other pages stay as asked for. */
+function goHome() {
+  if (routeFrom(location.hash).name === "account")
+    location.hash = hrefFor({ name: "landing" });
+}
 
 /** Email and password sign-in, sign-up and password reset, plus Google. */
 export function SignInForm({
@@ -117,7 +124,10 @@ export function SignInForm({
         options: { emailRedirectTo: returnTo },
       });
       if (error) throw error;
-      if (data.session) return null;
+      if (data.session) {
+        goHome();
+        return null;
+      }
       // Supabase answers with no identities when the email already has an account.
       if (data.user?.identities?.length === 0)
         throw { code: "user_already_exists" };
@@ -138,6 +148,7 @@ export function SignInForm({
       return `Your email isn't confirmed yet. We've sent a new link to ${address}.`;
     }
     if (error) throw error;
+    goHome();
     return null;
   }
 

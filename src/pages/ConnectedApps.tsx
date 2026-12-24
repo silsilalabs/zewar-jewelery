@@ -2,8 +2,11 @@ import { product } from "../product.ts";
 import {
   Alert,
   Button,
+  ButtonLink,
   CopyButton,
+  Heading,
   Inline,
+  Logo,
   Panel,
   PanelBody,
   PanelHeading,
@@ -12,6 +15,9 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "../supabase.ts";
+
+// Sifr's main address: people signed in there are signed in at this one.
+const SIFR_URL = "https://qadr.silsilalabs.com/";
 
 type Link = {
   id: string;
@@ -101,11 +107,28 @@ export function ConnectedApps({
   }
 
   const sifr = links?.find((l) => l.app === "sifr");
+  const openSifr = (
+    <ButtonLink variant="ghost" href={SIFR_URL} external>
+      Open Sifr
+    </ButtonLink>
+  );
 
   return (
     <Panel aria-labelledby="apps-title">
       <PanelHeading title={<span id="apps-title">Connected apps</span>} />
       <PanelBody>
+        <Inline gap="2" align="center">
+          <Logo brand="sifr" variant="mark" size="sm" decorative />
+          <Heading level={3} size="section">
+            Sifr
+          </Heading>
+        </Inline>
+        <Text>
+          Sifr is the Silsila Labs budget app, made for the UAE. It brings your
+          bank accounts, spending, budgets, bills and net worth together, so you
+          can see where your money goes. It's separate from {product.name} and
+          has its own account.
+        </Text>
         {sifr ? (
           <>
             <Text>
@@ -114,7 +137,7 @@ export function ConnectedApps({
               and nothing else: no names, photos, notes or shops.
               {sifr.last_used_at && ` Last checked ${day(sifr.last_used_at)}.`}
             </Text>
-            <div>
+            <Inline gap="2">
               <Button
                 variant="secondary"
                 onClick={() => disconnect(sifr.id)}
@@ -122,14 +145,15 @@ export function ConnectedApps({
               >
                 Disconnect Sifr
               </Button>
-            </div>
+              {openSifr}
+            </Inline>
           </>
         ) : (
           <>
             <Text>
-              Connect Sifr to count your pieces in its net worth. Sifr will see
-              the total weight, cost and count for each metal and purity, and
-              nothing else.
+              Connect it to count your pieces in your net worth there. Sifr will
+              see the total weight, cost and count for each metal and purity,
+              and nothing else.
             </Text>
             {code ? (
               <>
@@ -143,13 +167,15 @@ export function ConnectedApps({
                   </Text>
                   <CopyButton value={code.text} label="Copy the code" />
                 </Inline>
+                <div>{openSifr}</div>
               </>
             ) : (
-              <div>
+              <Inline gap="2">
                 <Button variant="primary" onClick={makeCode} loading={busy}>
                   Connect Sifr
                 </Button>
-              </div>
+                {openSifr}
+              </Inline>
             )}
           </>
         )}
