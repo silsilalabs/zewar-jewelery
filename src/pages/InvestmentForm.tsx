@@ -4,6 +4,7 @@ import {
   Alert,
   Button,
   ButtonLink,
+  Checkbox,
   Form,
   Grid,
   Inline,
@@ -395,6 +396,12 @@ export function InvestmentForm({
               maxLength={4000}
               value={draft.notes}
               onChange={(e) => change({ notes: e.target.value })}
+            />
+            <Checkbox
+              label="Count in Sifr's Net Worth"
+              description={`When Sifr is connected and you share ${property ? "property" : "stocks and ETFs"}, it lists this by name. Turn off to keep it in this portfolio only.`}
+              isSelected={draft.includeInSifr}
+              onChange={(on) => change({ includeInSifr: on })}
             />
           </PanelBody>
         </Panel>

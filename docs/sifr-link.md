@@ -116,7 +116,7 @@ Zewar:
 - [x] `zewar_link_codes` and `zewar_links` tables and the `sifr` edge function (exchange, summary, import, revoke)
 - [x] Connected apps screen
 - [x] Sharing choices, and stocks, ETFs and property in the summary
-- [ ] The choices in Connected apps, and a switch on each investment
+- [x] The choices in Connected apps, and a switch on each investment
 
 Sifr:
 

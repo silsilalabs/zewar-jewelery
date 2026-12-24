@@ -367,3 +367,16 @@ test("a stock that isn't in the list can be added by hand", async ({
   await addRecord(page, "Bought", { Units: "2", "Price of one unit": "10" });
   await expect(value(page)).toContainText("AED 91.81");
 });
+
+test("an investment can be kept out of Sifr", async ({ page }) => {
+  await signUp(page, newEmail());
+  const count = page.getByRole("checkbox", { name: /^Count in Sifr/ });
+  await addInvestment(page, "Private Company", async () => {
+    await expect(count).toBeChecked();
+    await count.press("Space");
+  });
+  await page.reload();
+  await expect(page.getByText("Not counted in Sifr's Net Worth")).toBeVisible();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(count).not.toBeChecked();
+});

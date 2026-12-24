@@ -226,6 +226,12 @@ export function InvestmentDetail({
                 <dd>{holding.broker}</dd>
               </>
             )}
+            {!holding.includeInSifr && (
+              <>
+                <dt>Sifr</dt>
+                <dd>Not counted in Sifr's Net Worth</dd>
+              </>
+            )}
           </dl>
           {holding.notes && <Text className="notes">{holding.notes}</Text>}
         </PanelBody>

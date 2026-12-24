@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   ButtonLink,
+  Checkbox,
   CopyButton,
   Heading,
   Inline,
@@ -10,6 +11,7 @@ import {
   Panel,
   PanelBody,
   PanelHeading,
+  Stack,
   Text,
 } from "@silsilalabs/ui";
 import { useCallback, useEffect, useState } from "react";
@@ -19,12 +21,70 @@ import { getSupabase } from "../supabase.ts";
 // Sifr's main address: people signed in there are signed in at this one.
 const SIFR_URL = "https://qadr.silsilalabs.com/";
 
-type Link = {
+type Sharing = {
+  share_jewellery: boolean;
+  share_investments: boolean;
+  share_property: boolean;
+};
+
+type Link = Sharing & {
   id: string;
   app: string;
   created_at: string;
   last_used_at: string | null;
 };
+
+const CHOICES: {
+  key: keyof Sharing;
+  label: string;
+  description: string;
+}[] = [
+  {
+    key: "share_jewellery",
+    label: "Jewellery and metals",
+    description:
+      "The total weight, cost and count for each metal and purity. No names.",
+  },
+  {
+    key: "share_investments",
+    label: "Stocks and ETFs",
+    description:
+      "Each one you own, with its name, what it's worth and what you paid.",
+  },
+  {
+    key: "share_property",
+    label: "Property",
+    description:
+      "Each one you own, with its name, what it's worth and what you paid. Add any mortgage in Sifr.",
+  },
+];
+
+function SharingChoices({
+  sharing,
+  onChange,
+  disabled,
+}: {
+  sharing: Sharing;
+  onChange: (next: Sharing) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div role="group" aria-label="What Sifr can see">
+      <Stack gap="3">
+        {CHOICES.map(({ key, label, description }) => (
+          <Checkbox
+            key={key}
+            label={label}
+            description={description}
+            isSelected={sharing[key]}
+            isDisabled={disabled}
+            onChange={(on) => onChange({ ...sharing, [key]: on })}
+          />
+        ))}
+      </Stack>
+    </div>
+  );
+}
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString("en-AE", {
@@ -44,6 +104,12 @@ export function ConnectedApps({
   const [code, setCode] = useState<{ text: string; until: number } | null>(
     null,
   );
+  // What a new connection will share. Only jewellery, until the person says otherwise.
+  const [sharing, setSharing] = useState<Sharing>({
+    share_jewellery: true,
+    share_investments: false,
+    share_property: false,
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -53,7 +119,9 @@ export function ConnectedApps({
     const supabase = await pending;
     const { data, error } = await supabase
       .from("zewar_links")
-      .select("id, app, created_at, last_used_at")
+      .select(
+        "id, app, created_at, last_used_at, share_jewellery, share_investments, share_property",
+      )
       .is("revoked_at", null)
       .order("created_at", { ascending: false });
     if (error) setMessage("Your connected apps couldn't be loaded just now.");
@@ -86,10 +154,40 @@ export function ConnectedApps({
     setBusy(true);
     setMessage(null);
     const supabase = await getSupabase()!;
-    const { data, error } = await supabase.rpc("zewar_create_link_code");
+    const { data, error } = await supabase.rpc("zewar_create_link_code", {
+      p_jewellery: sharing.share_jewellery,
+      p_investments: sharing.share_investments,
+      p_property: sharing.share_property,
+    });
     setBusy(false);
     if (error) setMessage(error.message);
     else setCode({ text: String(data), until: Date.now() + 10 * 60 * 1000 });
+  }
+
+  async function changeSharing(link: Link, next: Sharing) {
+    const show = (shown: Sharing) =>
+      setLinks(
+        (all) =>
+          all?.map((l) => (l.id === link.id ? { ...l, ...shown } : l)) ?? null,
+      );
+    setBusy(true);
+    setMessage(null);
+    show(next);
+    const supabase = await getSupabase()!;
+    const { data, error } = await supabase.rpc("zewar_set_link_sharing", {
+      p_link_id: link.id,
+      p_jewellery: next.share_jewellery,
+      p_investments: next.share_investments,
+      p_property: next.share_property,
+    });
+    setBusy(false);
+    if (error) {
+      show(link);
+      setMessage("That couldn't be changed just now. Try again.");
+    } else if (data === false) {
+      setMessage("Sifr is no longer connected.");
+      void load();
+    }
   }
 
   async function disconnect(id: string) {
@@ -132,10 +230,22 @@ export function ConnectedApps({
         {sifr ? (
           <>
             <Text>
-              Sifr is connected since {day(sifr.created_at)}. It sees the total
-              weight, cost and count of your pieces for each metal and purity,
-              and nothing else: no names, photos, notes or shops.
-              {sifr.last_used_at && ` Last checked ${day(sifr.last_used_at)}.`}
+              Sifr is connected since {day(sifr.created_at)}.
+              {sifr.last_used_at && ` Last checked ${day(sifr.last_used_at)}.`}{" "}
+              Choose what it can see. A change shows in Sifr the next time it
+              updates, usually within 15 minutes.
+            </Text>
+            <SharingChoices
+              sharing={sifr}
+              // Ignored while one is saving. Turning the boxes off would lose the
+              // keyboard's place.
+              onChange={(next) => {
+                if (!busy) void changeSharing(sifr, next);
+              }}
+              disabled={false}
+            />
+            <Text tone="muted">
+              Sifr never sees photos, notes, shops, brokers or purchase dates.
             </Text>
             <Inline gap="2">
               <Button
@@ -151,9 +261,16 @@ export function ConnectedApps({
         ) : (
           <>
             <Text>
-              Connect it to count your pieces in your net worth there. Sifr will
-              see the total weight, cost and count for each metal and purity,
-              and nothing else.
+              Connect it to count what you own in your net worth there. Choose
+              what it can see. You can change this later.
+            </Text>
+            <SharingChoices
+              sharing={sharing}
+              onChange={setSharing}
+              disabled={busy || code !== null}
+            />
+            <Text tone="muted">
+              Sifr never sees photos, notes, shops, brokers or purchase dates.
             </Text>
             {code ? (
               <>
@@ -171,7 +288,12 @@ export function ConnectedApps({
               </>
             ) : (
               <Inline gap="2">
-                <Button variant="primary" onClick={makeCode} loading={busy}>
+                <Button
+                  variant="primary"
+                  onClick={makeCode}
+                  loading={busy}
+                  disabled={!Object.values(sharing).some(Boolean)}
+                >
                   Connect Sifr
                 </Button>
                 {openSifr}
