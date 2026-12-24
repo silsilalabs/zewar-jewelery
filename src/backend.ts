@@ -61,7 +61,7 @@ export function isSecretKey(key: string): boolean {
   }
 }
 
-/** Where a magic link returns to: this page's address with the account route, without old auth params. */
+/** Where an emailed link or Google returns to: this page's address with the account route, without old auth params. */
 export function authRedirectFrom(href: string): string {
   const url = new URL(href);
   url.search = "";
@@ -71,7 +71,7 @@ export function authRedirectFrom(href: string): string {
 
 const authCallbackParams = ["code", "error", "error_code", "error_description"];
 
-/** The error a failed magic-link callback reports, if any. Read it before the URL is cleaned. */
+/** The error a failed return from an emailed link or Google reports, if any. Read it before the URL is cleaned. */
 export function authCallbackError(href: string): string | null {
   const url = new URL(href);
   if (!url.searchParams.has("error")) return null;
@@ -94,9 +94,34 @@ export function withoutAuthParams(href: string): string | null {
   return changed ? url.toString() : null;
 }
 
+/** The shortest password Zewar accepts, the same as Sifr. */
+export const MIN_PASSWORD = 8;
+
+/** What to tell someone when signing in, signing up or resetting a password fails. */
+export function authErrorMessage(error: unknown): string {
+  const { code, message } = (error ?? {}) as {
+    code?: unknown;
+    message?: unknown;
+  };
+  switch (code) {
+    case "invalid_credentials":
+      return "Incorrect email or password. If you've never set a password, use Forgot password? to choose one.";
+    case "user_already_exists":
+    case "email_exists":
+      return "An account with this email already exists. Sign in instead, or reset your password if you don't have one.";
+    case "email_address_not_authorized":
+      return "We can't send email to that address yet. Continue with Google instead.";
+    case "over_email_send_rate_limit":
+      return "Too many emails have been sent. Wait a while and try again.";
+  }
+  return typeof message === "string" && message
+    ? message
+    : "Something went wrong. Try again.";
+}
+
 /**
- * True when the Supabase project has Google sign-in turned on, read from its public
- * /auth/v1/settings. Any failure counts as off, so the button only shows when it can work.
+ * Whether to offer Google sign-in. Only a clear "off" in the Supabase project's public
+ * /auth/v1/settings hides it, so a slow or failed check doesn't take away a working option.
  */
 export async function googleSignInEnabled(
   url: string,
@@ -107,12 +132,12 @@ export async function googleSignInEnabled(
     const response = await fetcher(`${url}/auth/v1/settings`, {
       headers: { apikey: key },
     });
-    if (!response.ok) return false;
-    const data = (await response.json().catch(() => null)) as {
+    if (!response.ok) return true;
+    const data = (await response.json()) as {
       external?: { google?: unknown };
     } | null;
-    return data?.external?.google === true;
+    return data?.external?.google !== false;
   } catch {
-    return false;
+    return true;
   }
 }

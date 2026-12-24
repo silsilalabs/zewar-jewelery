@@ -1,14 +1,20 @@
 // The signed-in app against a real Supabase: real emails, sessions, tables and photo storage.
 import { expect, test } from "@playwright/test";
 import {
+  PASSWORD,
   addPiece,
   callApi,
+  choosePassword,
   fakePrices,
   newEmail,
-  requestLink,
+  requestAccount,
+  requestReset,
   signIn,
   signOut,
+  signUp,
+  signedInAs,
   tokenOf,
+  trySignIn,
 } from "./helpers.mjs";
 
 test.beforeEach(({ page }) => fakePrices(page));
@@ -18,7 +24,7 @@ test("pieces and photos are still there after signing out and back in", async ({
   isMobile,
 }) => {
   const email = newEmail();
-  await signIn(page, email);
+  await signUp(page, email);
   // The one-time code is gone from the address, so it can't be bookmarked.
   expect(new URL(page.url()).search).toBe("");
   const id = await addPiece(page, "Test ring");
@@ -45,7 +51,7 @@ test("pieces and photos are still there after signing out and back in", async ({
 });
 
 test("a piece can be edited and deleted", async ({ page }) => {
-  await signIn(page, newEmail());
+  await signUp(page, newEmail());
   const id = await addPiece(page, "Test chain");
   await page.goto(`/#/pieces/${id}/edit`);
   await page.getByLabel("Name").fill("Renamed chain");
@@ -61,39 +67,126 @@ test("a piece can be edited and deleted", async ({ page }) => {
   await expect(page.getByText("No owned pieces.")).toBeVisible();
 });
 
-test("a sign-in link works once, and only in the browser that asked for it", async ({
+test("a confirmation link opened in another browser still confirms the account", async ({
   page,
   browser,
 }) => {
-  const failed = page.getByRole("alert");
-  const link = await requestLink(page, newEmail());
+  const email = newEmail();
+  const link = await requestAccount(page, email);
 
   const elsewhere = await browser.newContext();
   const other = await elsewhere.newPage();
   await fakePrices(other);
   await other.goto(link);
   await expect(other.getByRole("alert")).toContainText(
-    "Try again in this browser",
+    "Sign in with your password",
   );
+  await signIn(other, email);
   await elsewhere.close();
 
+  // The link is used up.
   await page.goto(link);
-  await expect(failed).toContainText(/invalid or has expired/i);
-  await expect(page.getByRole("textbox", { name: /email/i })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(
+    /invalid or has expired/i,
+  );
+});
+
+test("an email has to be confirmed before its password works", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await requestAccount(page, email);
+  // Supabase waits a second between emails to one address.
+  await page.waitForTimeout(1500);
+  await trySignIn(page, email);
+  await expect(page.getByText("isn't confirmed yet")).toBeVisible();
+});
+
+test("a wrong password or a taken email is refused", async ({
+  page,
+  isMobile,
+}) => {
+  const email = newEmail();
+  await signUp(page, email);
+  await signOut(page, isMobile);
+
+  await trySignIn(page, email, "not-the-password");
+  await expect(page.getByRole("alert")).toContainText(
+    "Incorrect email or password",
+  );
+
+  await page.getByRole("radio", { name: "Sign up" }).click();
+  await page.locator('input[name="password"]').fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("alert")).toContainText("already exists");
+});
+
+test("a forgotten password can be replaced", async ({ page, isMobile }) => {
+  const email = newEmail();
+  await signUp(page, email);
+  await signOut(page, isMobile);
+
+  await page.goto(await requestReset(page, email));
+  await choosePassword(page, "another-made-up-one");
+  await signedInAs(page, email);
+  await signOut(page, isMobile);
+
+  await trySignIn(page, email, PASSWORD);
+  await expect(page.getByRole("alert")).toContainText("Incorrect");
+  await signIn(page, email, "another-made-up-one");
+});
+
+test("someone who only used emailed links can set a password and keep their pieces", async ({
+  page,
+  isMobile,
+}) => {
+  const email = newEmail();
+  // How Zewar used to make accounts: a sign-in link and no password.
+  const made = await callApi("/auth/v1/otp", null, {
+    method: "POST",
+    body: JSON.stringify({ email, create_user: true }),
+  });
+  expect(made.ok).toBe(true);
+  await page.waitForTimeout(1500);
+
+  await page.goto(await requestReset(page, email));
+  await choosePassword(page, PASSWORD);
+  await signedInAs(page, email);
+  await addPiece(page, "Kept ring");
+  await signOut(page, isMobile);
+  await signIn(page, email);
+  await page.goto("/#/pieces");
+  await expect(page.getByText("Kept ring")).toBeVisible();
+});
+
+test("the Google button doesn't wait for a slow settings check", async ({
+  page,
+}) => {
+  const google = page.getByRole("button", { name: "Continue with Google" });
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  await page.route("**/auth/v1/settings", async (route) => {
+    await held;
+    await route.fulfill({ json: { external: { google: false } } });
+  });
+  await page.goto("/#/account");
+  await expect(google).toBeVisible();
+  answer();
+  await expect(google).toHaveCount(0);
 });
 
 test("nobody can reach someone else's pieces or photos", async ({
   page,
   browser,
 }) => {
-  await signIn(page, newEmail());
+  await signUp(page, newEmail());
   const id = await addPiece(page, "Private ring");
   const owner = await tokenOf(page);
 
   const elsewhere = await browser.newContext();
   const other = await elsewhere.newPage();
   await fakePrices(other);
-  await signIn(other, newEmail());
+  await signUp(other, newEmail());
   await other.goto(`/#/pieces/${id}`);
   await expect(
     other.getByRole("heading", { name: "Piece not found" }),
@@ -127,7 +220,7 @@ test("nobody can reach someone else's pieces or photos", async ({
 });
 
 test("a signed-in person can make a code to connect Sifr", async ({ page }) => {
-  await signIn(page, newEmail());
+  await signUp(page, newEmail());
   await page.getByRole("button", { name: "Connect Sifr" }).click();
   await expect(page.getByText(/^ZW(-[2-9A-Z]{4}){3}$/)).toBeVisible();
 });

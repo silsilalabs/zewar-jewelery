@@ -27,29 +27,82 @@ const mailTo = async (email) => {
   return (await response.json()).messages;
 };
 
-/** Asks for a sign-in link through the form and returns the link from the email it sends. */
-export async function requestLink(page, email) {
+/** Runs `ask`, which makes the app send an email, and returns the link in that email. */
+async function linkFrom(email, ask) {
   const before = (await mailTo(email)).length;
-  await page.goto("/#/account");
-  await page.getByRole("textbox", { name: /email/i }).fill(email);
-  await page.getByRole("button", { name: /link/i }).click();
-  await expect(page.getByText(email)).toBeVisible();
+  await ask();
   await expect.poll(async () => (await mailTo(email)).length).toBe(before + 1);
   const [{ ID }] = await mailTo(email);
   const message = await (await fetch(`${mail}/api/v1/message/${ID}`)).json();
   const link = message.HTML.match(/href="([^"]*\/auth\/v1\/verify[^"]*)"/);
-  expect(link, "the email holds a sign-in link").not.toBeNull();
+  expect(link, "the email holds a link").not.toBeNull();
   return link[1].replaceAll("&amp;", "&");
 }
 
-export async function signIn(page, email) {
-  await page.goto(await requestLink(page, email));
-  await expect(page.getByText(`You are signed in as ${email}.`)).toBeVisible();
+export const PASSWORD = "made-up-password-1";
+
+export const signedInAs = (page, email) =>
+  expect(page.getByText(`You are signed in as ${email}.`)).toBeVisible();
+
+const emailBox = (page) => page.getByRole("textbox", { name: /email/i });
+const passwordBox = (page) =>
+  page.getByLabel(/password/i, { exact: false }).and(page.locator("input"));
+
+/** Fills in the sign-up form and returns the link from the confirmation email. */
+export async function requestAccount(page, email) {
+  await page.goto("/#/account");
+  await page.getByRole("radio", { name: "Sign up" }).click();
+  await emailBox(page).fill(email);
+  await passwordBox(page).fill(PASSWORD);
+  return linkFrom(email, async () => {
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.getByText(`We've sent a link to ${email}`)).toBeVisible();
+  });
+}
+
+/** Makes an account and leaves the page signed in to it. */
+export async function signUp(page, email) {
+  await page.goto(await requestAccount(page, email));
+  await signedInAs(page, email);
+}
+
+/** Fills in and sends the sign-in form. */
+export async function trySignIn(page, email, password = PASSWORD) {
+  await page.goto("/#/account");
+  await emailBox(page).fill(email);
+  await passwordBox(page).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+export async function signIn(page, email, password) {
+  await trySignIn(page, email, password);
+  await signedInAs(page, email);
+}
+
+/** Asks for a password reset and returns the link from the email. */
+export async function requestReset(page, email) {
+  await page.goto("/#/account");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await emailBox(page).fill(email);
+  return linkFrom(email, async () => {
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await expect(page.getByText(`If ${email} has an account`)).toBeVisible();
+  });
+}
+
+export async function choosePassword(page, password) {
+  await expect(
+    page.getByRole("heading", { name: "Choose a new password" }),
+  ).toBeVisible();
+  await passwordBox(page).fill(password);
+  await page.getByRole("button", { name: "Save password" }).click();
 }
 
 export async function signOut(page, isMobile) {
   if (isMobile) await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("button", { name: "Sign out" }).first().click();
+  // On a phone the button is in the More sheet, which covers the account page's own.
+  const menu = isMobile ? page.getByRole("dialog") : page;
+  await menu.getByRole("button", { name: "Sign out" }).first().click();
   await expect(page.getByRole("textbox", { name: /email/i })).toBeVisible();
 }
 
