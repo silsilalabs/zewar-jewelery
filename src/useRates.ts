@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { KARAT_FINENESS, METALS, isStandard, rateKey } from "./metals.ts";
 import type { Metal, Rates } from "./metals.ts";
-import { fetchSpot, isFresh, mergeSpot } from "./prices.ts";
+import {
+  fetchSpot,
+  fetchStored,
+  isFresh,
+  lastKnownSpot,
+  mergeSpot,
+} from "./prices.ts";
 import type { Spot } from "./prices.ts";
 import { product } from "./product.ts";
+import { supabaseConfig } from "./supabase.ts";
 
 const SPOT_KEY = `${product.storagePrefix}-spot`;
 const MANUAL_KEY = `${product.storagePrefix}-board-rates`;
@@ -94,18 +101,22 @@ export function useRates(demo = false): RatesState {
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    const keep = (next: Spot) => {
+      setSpot(next);
+      writeJson(SPOT_KEY, next);
+    };
     fetchSpot(controller.signal)
-      .then((fetched) => {
-        const next = mergeSpot(readSpot(), fetched);
-        setSpot(next);
-        writeJson(SPOT_KEY, next);
-      })
-      .catch((reason: unknown) => {
+      .then((fetched) => keep(mergeSpot(readSpot(), fetched)))
+      .catch(async () => {
         if (controller.signal.aborted) return;
+        const stored = await fetchStored(supabaseConfig, controller.signal);
+        if (controller.signal.aborted) return;
+        const known = lastKnownSpot(readSpot(), stored);
+        if (known) keep(known);
         setError(
-          reason instanceof Error && reason.name !== "TypeError"
-            ? reason.message
-            : "The live gold price couldn't be reached.",
+          known
+            ? "Live prices can't be reached right now, so these are the last known ones."
+            : "Live prices can't be reached right now.",
         );
       })
       .finally(() => {

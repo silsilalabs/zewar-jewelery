@@ -83,9 +83,24 @@ Check the dashboard's **Advisors** after each migration. For typed queries, gene
 
 For local development without the cloud project, `npx supabase start` runs the stack in Docker and prints a local URL (`http://127.0.0.1:54321`) and key for `.env.local`.
 
+## Stored metal prices
+
+`zewar_metal_prices` holds one row per metal: its last known price, shown when no live source answers. `supabase/functions/prices` fills it, and the database calls that function every half hour (`zewar-refresh-prices` in `cron.job`). To turn it on for a project:
+
+1. `npx supabase db push` applies the migration, which also adds the schedule.
+2. `npx supabase functions deploy prices` puts the function live.
+3. Tell the schedule where the function is, once, in the SQL editor. Until then it does nothing, so test databases never call the live project:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/prices', 'zewar_prices_url');
+   select public.zewar_refresh_prices(); -- fetch now rather than at the next half hour
+   ```
+
+Check it with `select * from zewar_metal_prices`; `fetched_at` should never be much over 30 minutes old while a source is up.
+
 ## Sign-in tests
 
-`e2e/` runs the built app in a browser, at desktop and phone sizes, against a real Supabase: creating an account, confirming it by email, passwords and resets, saved pieces and photos, and one person being kept out of another's data. The database is a throwaway one in Docker, built from `supabase/migrations/`, so it costs nothing, needs no keys and never touches the live project. The tests refuse to run against any address that isn't this machine. CI runs them on every pull request.
+`e2e/` runs the built app in a browser, at desktop and phone sizes, against a real Supabase: creating an account, confirming it by email, passwords and resets, saved pieces and photos, and one person being kept out of another's data. It also checks which prices show when the live sources fail. The database is a throwaway one in Docker, built from `supabase/migrations/`, so it costs nothing, needs no keys and never touches the live project. The tests refuse to run against any address that isn't this machine. CI runs them on every pull request.
 
 To run them yourself, start Docker, then:
 
@@ -98,7 +113,7 @@ npm run supabase:stop             # deletes the test data
 
 After changing a migration, run `npm run supabase -- db reset` before testing again.
 
-Signing in at Google, the live project's own settings (such as its redirect URLs and email sender) and Sifr's server function aren't covered.
+Signing in at Google, the live project's own settings (such as its redirect URLs and email sender) and the server functions aren't covered.
 
 ## Native apps
 

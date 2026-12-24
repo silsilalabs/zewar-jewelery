@@ -15,8 +15,28 @@ import {
   rateFor,
   rateKey,
 } from "../metals.ts";
+import type { Metal } from "../metals.ts";
+import type { Spot } from "../prices.ts";
 import type { RatesState } from "../useRates.ts";
 import { timeAgo } from "../ui.tsx";
+
+const names = (metals: Metal[]) =>
+  new Intl.ListFormat("en").format(metals.map((metal) => METAL_NAMES[metal]));
+
+function whereFrom(spot: Spot): string {
+  const parts = [
+    `${spot.lastKnown ? "Prices" : "Live prices"} from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks them as old)" : ""}.`,
+  ];
+  if (spot.dailyClose?.length)
+    parts.push(
+      `${names(spot.dailyClose)} ${spot.dailyClose.length === 1 ? "is" : "are"} the last daily close.`,
+    );
+  if (spot.carried?.length && !spot.lastKnown)
+    parts.push(
+      `${names(spot.carried)} couldn't be refreshed, so the last known price is shown.`,
+    );
+  return parts.join(" ");
+}
 
 /** Today's per-gram rate for the purities UAE shops quote, with where it came from. */
 export function RatesStrip({ rates }: { rates: RatesState }) {
@@ -83,8 +103,7 @@ export function RatesStrip({ rates }: { rates: RatesState }) {
           </Text>
         )}
         <Text variant="caption" tone="muted" role="status">
-          {spot &&
-            `Live prices from ${spot.source}, updated ${timeAgo(spot.asOf)}${spot.stale ? " (the source marks them as old)" : ""}. Platinum and palladium are the last daily close.${spot.carried?.length ? ` ${spot.carried.map((m) => METAL_NAMES[m]).join(" and ")} couldn't be refreshed, so the last known price is shown.` : ""}`}{" "}
+          {spot && `${whereFrom(spot)} `}
           {error && (
             <Text as="span" variant="caption" tone="warning">
               {error}{" "}

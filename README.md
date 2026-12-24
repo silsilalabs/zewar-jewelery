@@ -27,6 +27,7 @@ Open the address Vite prints and go to **Portfolio**. `npm run check` runs forma
 ## How values are worked out
 
 - Live prices come from [xaus.com](https://xaus.com/api): free, no key, and callable from the browser. Gold is the mid-market spot price in AED per gram. Silver comes in the same reply in US dollars per ounce. Platinum and palladium are the last daily close in US dollars per ounce. Dollar prices convert at the dirham peg (3.6725) and 31.1035 grams to the troy ounce. Prices are fetched at most every 15 minutes and kept on the device so the app still shows the last known prices offline.
+- If xaus.com fails, [gold-api.com](https://gold-api.com/docs) (also free, no key) takes over or fills in the missing metals. If both fail, the app shows the last known prices: the device's own, or the copy the server saves every half hour ([docs/backend.md](docs/backend.md#stored-metal-prices)), whichever is newer.
 - A purity's rate is the fine-metal price times its fineness: 22K gold is 0.916, sterling silver 0.925, and so on. A rate you enter replaces this.
 - A piece's value is its metal weight times its purity's rate, plus your stones estimate. Gain is value minus everything paid, so making charges and VAT count against it, as they do when you sell.
 - Money is stored in fils and weights in milligrams, both whole numbers, the same as Sifr.
@@ -40,7 +41,7 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 - `index.html`: loads the browser and phone icons from `@silsilalabs/ui/icons/zewar/`.
 - `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
 - `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
-- `src/prices.ts`: reads the live prices. Tested in `test/prices.test.mjs`.
+- `src/prices.ts`: reads the live and stored prices. `supabase/functions/prices` uses it to store them. Tested in `test/prices.test.mjs`.
 - `src/pieces.ts`, `src/store.ts`: piece checks and the old on-device store, kept only to move its pieces into an account.
 - `src/cloudStore.ts`, `src/cloudRows.ts`, `src/moveToAccount.ts`: the synced store used when someone is signed in, and the move of on-device pieces into it.
 - `src/pages/`: the screens, built with `@silsilalabs/ui` components and wrappers such as `PieceCard` in `src/ui.tsx`.

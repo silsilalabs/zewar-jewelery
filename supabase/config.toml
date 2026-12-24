@@ -9,3 +9,8 @@ enable_confirmations = true
 # Called only by Sifr's server; it checks a one-time code or the link token itself.
 [functions.sifr]
 verify_jwt = false
+
+# Called by the database's own half-hourly schedule. It takes no input and does nothing
+# when prices were saved in the last ten minutes, so anyone calling it changes nothing.
+[functions.prices]
+verify_jwt = false
