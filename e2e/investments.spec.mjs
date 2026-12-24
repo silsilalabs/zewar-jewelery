@@ -350,13 +350,18 @@ test("a stock that isn't in the list can be added by hand", async ({
 }) => {
   await signUp(page, newEmail());
   await page.goto("/#/investments/new");
-  await page
-    .getByRole("searchbox", { name: "Find a stock or ETF" })
-    .fill("Zzyzx Private Holding");
+  const search = page.getByRole("searchbox", { name: "Find a stock or ETF" });
+  // Nothing of one picked first is left behind.
+  await search.fill("emaar prop");
+  await page.getByRole("button", { name: /Emaar Properties/ }).click();
+  await page.getByLabel("Price of one unit now").fill("14");
+  await search.fill("Zzyzx Private Holding");
   await expect(page.getByText("Nothing in the list matches")).toBeVisible();
   await page.getByRole("button", { name: /^Add .* yourself$/ }).click();
   await expect(page.getByLabel("Name")).toHaveValue("Zzyzx Private Holding");
   await expect(page.getByLabel("Name")).toBeFocused();
+  await expect(page.getByLabel("Ticker")).toHaveValue("");
+  await expect(page.getByLabel("Price of one unit now (USD)")).toHaveValue("");
   await page.getByLabel("Price of one unit now").fill("12.5");
   await page.getByRole("button", { name: "Add investment" }).click();
   await addRecord(page, "Bought", { Units: "2", "Price of one unit": "10" });

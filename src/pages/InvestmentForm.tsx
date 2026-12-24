@@ -84,6 +84,7 @@ export function InvestmentForm({
   // Today's price, asked for only when adding. Later it's changed on the investment's page.
   const [now, setNow] = useState(NO_NOW_PRICE);
   const asked = useRef(0);
+  const picked = useRef(false);
   const nameBox = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<
     Partial<Record<"name" | "currency" | "rate" | "price", string>>
@@ -130,6 +131,7 @@ export function InvestmentForm({
 
   async function pick(stock: Stock) {
     const { ticker, name, kind, market, currency } = stock;
+    picked.current = true;
     change({ ticker, name, kind, market, currency });
     if (currency !== draft!.currency) setRate("");
     setProblems({});
@@ -145,6 +147,16 @@ export function InvestmentForm({
         ? { ...NO_NOW_PRICE, note: NO_PRICE[quote.problem] }
         : { text: decimalText(quote.price, PRICE_PLACES), at: quote.at },
     );
+  }
+
+  /** Starts one that isn't in the list, without the details of one picked before it. */
+  function addOwn(name: string) {
+    if (!picked.current) return change({ name });
+    picked.current = false;
+    const { kind, ticker, market, currency } = blankHolding(new Date());
+    change({ name, kind, ticker, market, currency });
+    setRate("");
+    forgetPrice();
   }
 
   function changeKind(kind: HoldingKind) {
@@ -230,7 +242,7 @@ export function InvestmentForm({
         <StockFinder
           onPick={(stock) => void pick(stock)}
           onOwn={(name) => {
-            change({ name });
+            addOwn(name);
             nameBox.current?.focus();
           }}
         />
