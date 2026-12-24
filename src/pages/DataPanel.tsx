@@ -11,18 +11,28 @@ import {
 } from "@silsilalabs/ui";
 import { product } from "../product.ts";
 import { backupJson, readBackup } from "../backup.ts";
+import type { HoldingsState } from "../useHoldings.ts";
 import type { PiecesState } from "../usePieces.ts";
 
-export function DataPanel({ pieces }: { pieces: PiecesState }) {
+export function DataPanel({
+  pieces,
+  holdings,
+}: {
+  pieces: PiecesState;
+  holdings: HoldingsState;
+}) {
   const [message, setMessage] = useState<{
     tone: "status" | "alert";
     text: string;
   } | null>(null);
 
   function exportBackup() {
-    const blob = new Blob([backupJson(pieces.pieces ?? [], new Date())], {
-      type: "application/json",
-    });
+    const copy = backupJson(
+      pieces.pieces ?? [],
+      holdings.holdings ?? [],
+      new Date(),
+    );
+    const blob = new Blob([copy], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -34,7 +44,8 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
   async function importBackup(file: File | null) {
     if (!file) return;
     try {
-      const incoming = readBackup(await file.text());
+      const copy = readBackup(await file.text());
+      const incoming = copy.pieces;
       const known = new Set((pieces.pieces ?? []).map((p) => p.id));
       // The account keys pieces by UUID, so an older id maps to the same UUID every
       // time and a second import of the same copy is still recognised.
@@ -48,13 +59,18 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
       const fresh = adopted.filter((p) => !known.has(p.id));
       // Photos aren't in a copy, so a copied piece starts without them.
       for (const piece of fresh) await pieces.save({ ...piece, photoIds: [] });
+      const added = copy.holdings.length
+        ? await holdings.addCopies(copy.holdings)
+        : 0;
+      const kept =
+        incoming.length - fresh.length + copy.holdings.length - added;
       setMessage({
         tone: "status",
         text: `Added ${fresh.length} ${fresh.length === 1 ? "piece" : "pieces"}${
-          incoming.length > fresh.length
-            ? `; ${incoming.length - fresh.length} already here were left as they are`
+          copy.holdings.length
+            ? ` and ${added} ${added === 1 ? "investment" : "investments"}`
             : ""
-        }.`,
+        }${kept > 0 ? `; ${kept} already here were left as they are` : ""}.`,
       });
     } catch (error) {
       setMessage({
@@ -70,8 +86,8 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
       <PanelBody>
         <Text>
           {pieces.where === "account"
-            ? "Your pieces and photos are saved in your account, so they're on any device where you sign in."
-            : "Your pieces and photos are saved in this browser on this device."}{" "}
+            ? "Your pieces, photos and investments are saved in your account, so they're on any device where you sign in."
+            : "Your pieces, photos and investments are saved in this browser on this device."}{" "}
           Download a copy to keep them safe. The copy holds every detail except
           photos.
         </Text>
@@ -80,14 +96,19 @@ export function DataPanel({ pieces }: { pieces: PiecesState }) {
             variant="secondary"
             leadingIcon={Download}
             onClick={exportBackup}
-            disabled={!pieces.pieces?.length}
+            // Waits for both, so a copy never leaves one out without saying so.
+            disabled={
+              !pieces.pieces ||
+              !holdings.holdings ||
+              pieces.pieces.length + holdings.holdings.length === 0
+            }
           >
             Download a copy
           </Button>
         </div>
         <FileInput
           label="Add from a copy"
-          hint={`A copy you downloaded from ${product.name}. Pieces already here are left as they are.`}
+          hint={`A copy you downloaded from ${product.name}. Records already here are left as they are.`}
           accept="application/json,.json"
           onChange={(file) => void importBackup(file)}
         />

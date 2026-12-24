@@ -68,8 +68,8 @@ test("a stored shape is kept, an unknown one is dropped, and backups carry it", 
     assert.equal(isPieceIcon(icon), false);
     assert.equal(normalizePiece({ ...piece, icon }).icon, null);
   }
-  const [back] = readBackup(
-    backupJson([{ ...piece, icon: "ring-signet" }], now),
+  const back = readBackup(
+    backupJson([{ ...piece, icon: "ring-signet" }], [], now),
   );
-  assert.equal(back.icon, "ring-signet");
+  assert.equal(back.pieces[0].icon, "ring-signet");
 });

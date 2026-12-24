@@ -1,0 +1,224 @@
+// Stocks and ETFs in a real account. The stock-prices function itself isn't running here,
+// so the last test stands in for it and checks the app's side.
+import { expect, test } from "@playwright/test";
+import {
+  callApi,
+  callAsServer,
+  fakePrices,
+  newEmail,
+  signUp,
+  tokenOf,
+} from "./helpers.mjs";
+
+test.beforeEach(({ page }) => fakePrices(page));
+
+async function addInvestment(page, name, fill = async () => {}) {
+  await page.goto("/#/investments/new");
+  await page.getByLabel("Name").fill(name);
+  await fill();
+  await page.getByRole("button", { name: "Add investment" }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+  return new URL(page.url()).hash.split("/").pop();
+}
+
+async function addRecord(page, type, fields) {
+  await page.getByRole("button", { name: "Add a record" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: type }).click();
+  for (const [label, value] of Object.entries(fields))
+    await dialog.getByLabel(label).fill(value);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  return dialog;
+}
+
+async function setPrice(page, button, fields) {
+  await page.getByRole("button", { name: button }).click();
+  const dialog = page.getByRole("dialog");
+  for (const [label, value] of Object.entries(fields))
+    await dialog.getByLabel(label).fill(value);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+const value = (page) => page.getByRole("region", { name: "Value and profit" });
+
+test("purchases, a sale and a dividend add up to the profit, and stay saved", async ({
+  page,
+}) => {
+  await signUp(page, newEmail());
+  await addInvestment(page, "Test Company");
+  await expect(
+    await addRecord(page, "Bought", {
+      Units: "10",
+      "Price of one unit": "100",
+      Fees: "5",
+    }),
+  ).toHaveCount(0);
+  await addRecord(page, "Bought", {
+    Units: "10",
+    "Price of one unit": "120",
+    Fees: "5",
+  });
+  await setPrice(page, "Add the price", { "Price of one unit now": "125" });
+
+  // More than is held can't be sold.
+  const dialog = await addRecord(page, "Sold", {
+    Units: "21",
+    "Price of one unit": "130",
+    Fees: "5",
+  });
+  await expect(dialog.getByRole("alert")).toContainText("more units than you");
+  await dialog.getByLabel("Units").fill("5");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await addRecord(page, "Dividend", { "Amount before tax": "20" });
+
+  // The plan's example: USD 1,875 held and 330 profit in all, at 3.6725.
+  await expect(value(page)).toContainText("AED 6,885.94");
+  await expect(value(page)).toContainText("AED 1,211.9");
+  await page.reload();
+  await expect(value(page)).toContainText("AED 1,211.9");
+
+  await page.goto("/#/app");
+  const all = page.getByRole("region", { name: "Everything you own" });
+  await expect(all).toContainText("AED 6,885.94");
+  await expect(all).toContainText("Stocks");
+});
+
+test("another currency uses the exchange rate typed for each day", async ({
+  page,
+}) => {
+  await signUp(page, newEmail());
+  await addInvestment(page, "London Test", async () => {
+    await page.getByRole("button", { name: /Market/ }).click();
+    await page.getByRole("option", { name: "Somewhere else" }).click();
+    await page.getByLabel("Currency").fill("gbp");
+    await page.getByLabel("Dirhams for 1 GBP").fill("4.6");
+  });
+  await addRecord(page, "Bought", {
+    Units: "10",
+    "Price of one unit": "10",
+    "Dirhams for 1 GBP": "4.5",
+  });
+  await setPrice(page, "Add the price", { "Price of one unit now": "10" });
+  await expect(value(page)).toContainText("AED 460.00");
+  await expect(value(page)).toContainText("AED 450.00");
+});
+
+test("an investment can be renamed and deleted", async ({ page }) => {
+  await signUp(page, newEmail());
+  const id = await addInvestment(page, "Old name");
+  await addRecord(page, "Bought", { Units: "1", "Price of one unit": "10" });
+  await expect(value(page)).toBeVisible();
+  await page.goto(`/#/investments/${id}/edit`);
+  await page.getByLabel("Name").fill("New name");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    page.getByRole("heading", { name: "New name", level: 1 }),
+  ).toBeVisible();
+  // Renaming leaves what was recorded alone.
+  await expect(value(page)).toContainText("AED 36.73");
+
+  await page.getByRole("button", { name: "Delete investment" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("Add your first investment")).toBeVisible();
+});
+
+test("nobody can reach someone else's investments", async ({
+  page,
+  browser,
+}) => {
+  await signUp(page, newEmail());
+  const id = await addInvestment(page, "Private holding");
+  await addRecord(page, "Bought", { Units: "1", "Price of one unit": "10" });
+  await expect(value(page)).toBeVisible();
+  const owner = await tokenOf(page);
+
+  const elsewhere = await browser.newContext();
+  const other = await elsewhere.newPage();
+  await fakePrices(other);
+  await signUp(other, newEmail());
+  const stranger = await tokenOf(other);
+  await elsewhere.close();
+
+  for (const path of [
+    `/rest/v1/zewar_holdings?id=eq.${id}`,
+    `/rest/v1/zewar_holding_entries?holding_id=eq.${id}`,
+  ]) {
+    const json = async (...args) => (await callApi(path, ...args)).json();
+    expect(await json(owner)).toHaveLength(1);
+    expect(await json(stranger)).toEqual([]);
+    expect(await json(stranger, { method: "DELETE" })).toEqual([]);
+    expect((await callApi(path, null)).ok).toBe(false);
+    expect(await json(owner)).toHaveLength(1);
+  }
+});
+
+test("a Twelve Data key turns on automatic US prices", async ({ page }) => {
+  await signUp(page, newEmail());
+  const id = await addInvestment(page, "Auto Company", () =>
+    page.getByLabel("Ticker").fill("auto"),
+  );
+  await addRecord(page, "Bought", { Units: "2", "Price of one unit": "10" });
+  await expect(value(page)).toContainText("No price yet");
+
+  const user = JSON.parse(
+    Buffer.from((await tokenOf(page)).split(".")[1], "base64url"),
+  ).sub;
+  await page.route("**/functions/v1/stock-prices", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.key === "wrong-key")
+      return route.fulfill({
+        status: 400,
+        json: { error: "Twelve Data didn't accept that key." },
+      });
+    if (body.action === "connect") {
+      await callAsServer("/rest/v1/zewar_price_keys", "POST", {
+        user_id: user,
+        twelve_data_key: body.key,
+      });
+      return route.fulfill({ json: { connected: true } });
+    }
+    await callAsServer(`/rest/v1/zewar_holdings?id=eq.${id}`, "PATCH", {
+      price_e6: 50_000_000,
+      price_at: new Date().toISOString(),
+      price_source: "twelvedata",
+    });
+    return route.fulfill({ json: { updated: 1, missing: [], waiting: 0 } });
+  });
+
+  await page.goto("/#/settings");
+  await page.getByLabel("Twelve Data key").fill("wrong-key");
+  await page.getByRole("button", { name: "Turn on" }).click();
+  await expect(page.getByText("didn't accept that key")).toBeVisible();
+  await page.getByLabel("Twelve Data key").fill("made-up-key");
+  await page.getByRole("button", { name: "Turn on" }).click();
+  const stop = page.getByRole("button", { name: "Stop and remove my key" });
+  await expect(stop).toBeVisible();
+
+  await page.goto(`/#/investments/${id}`);
+  await expect(value(page)).toContainText("AED 367.25");
+  await expect(value(page)).toContainText("from Twelve Data");
+
+  await page.goto("/#/settings");
+  await stop.click();
+  await expect(page.getByLabel("Twelve Data key")).toBeVisible();
+});
+
+test("a purchase whose units were sold can't be deleted before the sale", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /demo/i }).click();
+  // Two purchases of 10 and a sale of 5: one purchase can go, but not both.
+  await page.goto("/#/investments/demo-stock-us");
+  const purchases = page.getByRole("button", { name: /^Delete: bought on/ });
+  await expect(purchases).toHaveCount(2);
+  await purchases.first().click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(purchases).toHaveCount(1);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await purchases.click();
+  await expect(page.getByText("Delete the sale first")).toBeVisible();
+  await expect(purchases).toHaveCount(1);
+});

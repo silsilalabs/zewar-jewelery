@@ -36,26 +36,31 @@ export async function breakPrices(page, goldApi = {}) {
   });
 }
 
-/** Saves a gold price as the `prices` server function would. */
-export async function storeGoldPrice(filsPerGram, minutesAgo) {
-  const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
-  const response = await fetch(`${api}/rest/v1/zewar_metal_prices`, {
-    method: "POST",
+/** Writes to the database as a server function would. */
+export async function callAsServer(path, method, body) {
+  const response = await fetch(api + path, {
+    method,
     headers: {
       apikey: serverKey,
       Authorization: `Bearer ${serverKey}`,
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates",
     },
-    body: JSON.stringify({
-      metal: "gold",
-      fils_per_gram: filsPerGram,
-      as_of: at,
-      fetched_at: at,
-      source: "gold-api.com",
-    }),
+    body: JSON.stringify(body),
   });
-  expect(response.ok, "the price was stored").toBe(true);
+  expect(response.ok, `${method} ${path}`).toBe(true);
+}
+
+/** Saves a gold price as the `prices` server function would. */
+export async function storeGoldPrice(filsPerGram, minutesAgo) {
+  const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  await callAsServer("/rest/v1/zewar_metal_prices", "POST", {
+    metal: "gold",
+    fils_per_gram: filsPerGram,
+    as_of: at,
+    fetched_at: at,
+    source: "gold-api.com",
+  });
 }
 
 const mailTo = async (email) => {

@@ -24,6 +24,10 @@ test("every route round-trips through its address", () => {
     { name: "new" },
     { name: "piece", id: "abc-123" },
     { name: "edit", id: "abc-123" },
+    { name: "investments" },
+    { name: "newInvestment" },
+    { name: "investment", id: "abc-123" },
+    { name: "editInvestment", id: "abc-123" },
     { name: "rates" },
     { name: "zakat" },
     { name: "account" },
@@ -40,6 +44,7 @@ test("unknown, empty and malformed addresses open the landing", () => {
     "#/missing",
     "#/pieces/a b",
     "#/pieces/x/delete",
+    "#/investments/x/delete",
   ]) {
     assert.deepEqual(routeFrom(value), { name: "landing" });
   }

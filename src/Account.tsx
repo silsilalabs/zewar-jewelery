@@ -19,7 +19,14 @@ import {
 import { authCallbackError, withoutAuthParams } from "./backend.ts";
 import { getSupabase } from "./supabase.ts";
 import { product } from "./product.ts";
-import { ArrowRight, ChartLine, Gem, HandCoins, LogOut } from "lucide-react";
+import {
+  ArrowRight,
+  ChartLine,
+  ChartNoAxesCombined,
+  Gem,
+  HandCoins,
+  LogOut,
+} from "lucide-react";
 import type { Theme } from "./settings.ts";
 import { ThemeButton } from "./Shell.tsx";
 import { NewPasswordForm, SignInForm } from "./SignIn.tsx";
@@ -120,6 +127,10 @@ export async function signOut(): Promise<void> {
 
 const FEATURES = [
   { icon: Gem, text: "Every piece with its photos, karat, weight and receipt" },
+  {
+    icon: ChartNoAxesCombined,
+    text: "Stocks and ETFs, with every buy and sale",
+  },
   { icon: ChartLine, text: "What it's worth today against what you paid" },
   { icon: HandCoins, text: "An estimate of zakat on your gold and silver" },
 ];
@@ -190,10 +201,10 @@ export function AuthScreen({
             {product.tagline}
           </Heading>
           <Text tone="muted">
-            {product.name} keeps a record of every piece of gold and jewellery
-            you own: its karat and weight, when and where you bought it, what
-            you paid, its condition and photos. It values the whole collection
-            at today's rate and shows how it stands against what you spent.
+            {product.name} keeps a record of what you own: every piece of gold
+            and jewellery with its karat, weight and photos, and your stocks and
+            ETFs. It shows what they're worth today, what you paid and the
+            profit you've made.
           </Text>
           <ul className="auth-features">
             {FEATURES.map(({ icon, text }) => (

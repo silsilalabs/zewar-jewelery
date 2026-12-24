@@ -22,7 +22,7 @@ export function SettingsPage({
     <div className="page">
       <PageHeader
         title="Settings"
-        description={`How ${product.name} looks, and a copy of your collection.`}
+        description={`How ${product.name} looks, where prices come from, and a copy of your records.`}
       />
       <Panel aria-labelledby="appearance-title">
         <PanelHeading title={<span id="appearance-title">Appearance</span>} />

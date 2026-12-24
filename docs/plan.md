@@ -8,6 +8,7 @@ Zewar is the detailed gold and jewellery record in the Silsila Labs family. Sifr
 2. **Accounts and sync (this version).** A Supabase project for Zewar: sign in with an email and password or Google, pieces and rates in Postgres, photos in a private storage bucket, the on-device pieces moved to the account from the Account page, each one cleared from the device once it's stored. The schema is in `supabase/migrations/`, and `npm test` checks its ownership rules in an in-memory Postgres (PGlite).
 3. **Sifr link.** Edge functions that let a person connect Zewar to Sifr with a one-time code and share a read-only portfolio summary. See [sifr-link.md](sifr-link.md).
 4. **Android.** A Capacitor wrapper like Sifr's, once the web app has settled.
+5. **Investments (this version adds stocks and ETFs).** Typed-in prices for any market, automatic ones for the US. Property and anything else come next, then zakat and Sifr. Zewar stays a record: no broker links, trading or advice.
 
 ## Data model
 
@@ -29,6 +30,8 @@ All money is whole fils and all weight whole milligrams.
 | `status`                          | owned, sold, gifted; `sold_date` and `sold_price` when sold                        |
 | `notes`, `tags`                   | Free text                                                                          |
 | photos                            | Up to 12 per piece, resized to 1600px JPEG                                         |
+
+Investments are in two tables. `zewar_holdings` has one row per stock or ETF: name, ticker, market, currency, broker, and its latest price. `zewar_holding_entries` has one row per purchase, sale or dividend: date, units, price or amount, fee, and the exchange rate that day. Profit is always worked out from the entries, never stored.
 
 Rates: the live price of each metal (cached) and an optional rate for any metal and purity the person enters from their jeweller.
 

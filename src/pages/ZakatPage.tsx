@@ -186,7 +186,8 @@ export function ZakatPage({
                 Zakat is due once a full lunar year (hawl) has passed with your
                 wealth at or above the nisab. Cash, savings, shares and money
                 owed to you count toward the nisab too, so the full figure may
-                be higher than this. Stones and making charges are left out:
+                be higher than this. Your stocks and ETFs in {product.name}{" "}
+                aren't counted here yet. Stones and making charges are left out:
                 this counts the metal only, at today's price for each piece's
                 purity.
               </Text>
