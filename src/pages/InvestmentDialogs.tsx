@@ -55,6 +55,12 @@ function Actions({
   );
 }
 
+/** Whether the price is new enough to stand for today's, over a weekend or a holiday. */
+const isRecent = ({ price, priceAt }: Holding) =>
+  price !== null &&
+  priceAt !== null &&
+  Date.now() - Date.parse(priceAt) < 4 * 24 * 60 * 60 * 1000;
+
 type EntryProblems = Partial<
   Record<"date" | "units" | "price" | "fee" | "rate" | "whole", string>
 >;
@@ -122,8 +128,9 @@ export function EntryDialog({
     entry?.units ? decimalText(entry.units, UNIT_PLACES) : "",
   );
   const paid = entry?.price ?? entry?.amount ?? null;
-  const [price, setPrice] = useState(
-    paid === null ? "" : decimalText(paid, PRICE_PLACES),
+  // Null until something is typed, so a suggestion can come and go with the date.
+  const [typed, setTyped] = useState<string | null>(
+    paid === null ? null : decimalText(paid, PRICE_PLACES),
   );
   const [fee, setFee] = useState(
     entry?.fee ? decimalText(entry.fee, PRICE_PLACES) : "",
@@ -136,6 +143,12 @@ export function EntryDialog({
   const amount = type === "dividend" || type === "cost";
   const wording = entryWording(type, property, holding.currency);
   const { currency } = holding;
+  // Something bought today cost about today's price. On any other day it didn't.
+  const suggested =
+    type === "buy" && !property && date === today() && isRecent(holding)
+      ? decimalText(holding.price!, PRICE_PLACES)
+      : "";
+  const price = typed ?? suggested;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -228,9 +241,13 @@ export function EntryDialog({
         )}
         <DecimalField
           label={wording.price}
-          hint={wording.hint}
+          hint={
+            typed === null && suggested
+              ? "The latest price. Change it to what you paid."
+              : wording.hint
+          }
           value={price}
-          onChange={setPrice}
+          onChange={setTyped}
           error={problems.price}
         />
         {wording.fee && (

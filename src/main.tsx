@@ -203,11 +203,23 @@ function App() {
         page = <InvestmentsPage holdings={holdings} prices={stockPrices} />;
         break;
       case "newInvestment":
-        page = <InvestmentForm key="new" id={null} holdings={holdings} />;
+        page = (
+          <InvestmentForm
+            key="new"
+            id={null}
+            holdings={holdings}
+            prices={stockPrices}
+          />
+        );
         break;
       case "editInvestment":
         page = (
-          <InvestmentForm key={route.id} id={route.id} holdings={holdings} />
+          <InvestmentForm
+            key={route.id}
+            id={route.id}
+            holdings={holdings}
+            prices={stockPrices}
+          />
         );
         break;
       case "investment":

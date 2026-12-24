@@ -4,9 +4,12 @@
 //   POST { "action": "connect", "key": "..." } -> { "connected": true }
 //   POST { "action": "refresh" } -> { "updated": 3, "missing": ["TICKER"], "waiting": 0 }
 //     with "problem": "key" | "limit" | "down" when Twelve Data refused or didn't answer.
+//   POST { "action": "quote", "ticker": "TICKER" } -> { "price": 12500000, "at": "..." }
+//     in millionths of a dollar, for a stock being added. Or { "problem": ... } as above,
+//     and "missing" when there is no such price.
 //
-// A person's refreshes together ask about 8 holdings a minute at most, the free plan's
-// limit, and none that were asked about in the last 15 minutes. "waiting" is how many are
+// A person's requests together ask about 8 tickers a minute at most, the free plan's
+// limit, and a refresh skips any asked about in the last 15 minutes. "waiting" is how many are
 // left for later.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { rowToHolding } from "../../../src/holdingRows.ts";
@@ -15,6 +18,7 @@ import {
   RECHECK_MS,
   canPrice,
   fetchQuote,
+  isTicker,
   keyWorks,
 } from "../../../src/stockPrices.ts";
 import type { Refusal } from "../../../src/stockPrices.ts";
@@ -76,6 +80,19 @@ async function connect(userId: string, key: unknown): Promise<Response> {
   // Checking the key was a request too.
   await take(userId, 1);
   return json(200, { connected: true });
+}
+
+async function quote(userId: string, ticker: unknown): Promise<Response> {
+  if (!isTicker(ticker)) return json(400, { error: "That isn't a ticker." });
+  const { data: saved, error } = await supabase
+    .from("zewar_price_keys")
+    .select("twelve_data_key")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!saved) return json(400, { error: "Add your Twelve Data key first." });
+  if ((await take(userId, 1)) === 0) return json(200, { problem: "limit" });
+  return json(200, await fetchQuote(ticker, saved.twelve_data_key));
 }
 
 async function refresh(userId: string): Promise<Response> {
@@ -171,6 +188,7 @@ Deno.serve(async (req) => {
   try {
     if (body?.action === "connect")
       return await connect(data.user.id, body.key);
+    if (body?.action === "quote") return await quote(data.user.id, body.ticker);
     if (body?.action === "refresh") return await refresh(data.user.id);
   } catch (error) {
     console.error(error);
