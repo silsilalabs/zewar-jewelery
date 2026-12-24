@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Alert,
@@ -7,6 +7,7 @@ import {
   Form,
   Grid,
   Inline,
+  Link,
   Panel,
   PanelBody,
   Select,
@@ -24,12 +25,18 @@ import {
   decimalText,
   fixedRate,
   marketCurrency,
+  parseDecimal,
 } from "../holdings.ts";
 import type { Holding, HoldingKind, Market, PropertyUse } from "../holdings.ts";
 import { hrefFor } from "../settings.ts";
+import type { Stock } from "../stocks/search.ts";
 import type { HoldingsState } from "../useHoldings.ts";
+import type { StockPricesState } from "../useStockPrices.ts";
 import { PageHeader } from "../ui.tsx";
+import { StockFinder } from "./StockFinder.tsx";
 import {
+  DecimalField,
+  PRICE_ERROR,
   RATE_ERROR,
   RateField,
   focusProblem,
@@ -42,20 +49,44 @@ const choices = <T extends string>(options: Record<T, string>) =>
     label: options[value],
   }));
 
+/** Why a picked stock's price didn't fill in. */
+const NO_PRICE = {
+  key: "Twelve Data no longer accepts your key. Add it again in Settings.",
+  limit:
+    "Your free Twelve Data plan has reached its limit for now. Enter the price yourself.",
+  down: "The price couldn't be fetched just now. Enter it yourself.",
+  missing: "Twelve Data has no price for this one. Enter it yourself.",
+};
+
+type NowPrice = {
+  text: string;
+  /** When Twelve Data gave it, or null once it's typed. */
+  at: string | null;
+  note?: string;
+  loading?: boolean;
+};
+const NO_NOW_PRICE: NowPrice = { text: "", at: null };
+
 export function InvestmentForm({
   id,
   holdings,
+  prices,
 }: {
   id: string | null;
   holdings: HoldingsState;
+  prices: StockPricesState;
 }) {
   const existing = holdings.holdings?.find((h) => h.id === id);
   const [draft, setDraft] = useState<Holding | null>(() =>
     id ? null : blankHolding(new Date()),
   );
   const [rate, setRate] = useState("");
+  // Today's price, asked for only when adding. Later it's changed on the investment's page.
+  const [now, setNow] = useState(NO_NOW_PRICE);
+  const asked = useRef(0);
+  const nameBox = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<
-    Partial<Record<"name" | "currency" | "rate", string>>
+    Partial<Record<"name" | "currency" | "rate" | "price", string>>
   >({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -89,8 +120,36 @@ export function InvestmentForm({
   // Amounts already recorded are in this currency, so it can't change under them.
   const locked = draft.entries.length > 0 || draft.price !== null;
   const property = draft.kind === "property";
+  const isUs = !property && draft.market === "us";
+
+  /** Drops a price that belonged to another stock, and any still on its way. */
+  function forgetPrice() {
+    asked.current += 1;
+    setNow(NO_NOW_PRICE);
+  }
+
+  async function pick(stock: Stock) {
+    const { ticker, name, kind, market, currency } = stock;
+    change({ ticker, name, kind, market, currency });
+    if (currency !== draft!.currency) setRate("");
+    setProblems({});
+    forgetPrice();
+    if (market !== "us" || !prices.connected) return;
+    const mine = asked.current;
+    setNow({ ...NO_NOW_PRICE, loading: true });
+    const quote = await prices.quote(ticker);
+    // Another was picked, or a price typed, while this was on its way.
+    if (mine !== asked.current) return;
+    setNow(
+      "problem" in quote
+        ? { ...NO_NOW_PRICE, note: NO_PRICE[quote.problem] }
+        : { text: decimalText(quote.price, PRICE_PLACES), at: quote.at },
+    );
+  }
+
   function changeKind(kind: HoldingKind) {
     if ((kind === "property") === property) return change({ kind });
+    forgetPrice();
     change(
       kind === "property"
         ? {
@@ -117,6 +176,9 @@ export function InvestmentForm({
     if (!/^[A-Z]{3}$/.test(currency))
       found.currency = "Enter the currency's three letters, like GBP.";
     else if (knownRate === null) found.rate = RATE_ERROR;
+    const asksPrice = !id && !property && now.text.trim() !== "";
+    const price = asksPrice ? parseDecimal(now.text, PRICE_PLACES) : null;
+    if (asksPrice && price === null) found.price = PRICE_ERROR;
     setProblems(found);
     if (Object.keys(found).length) return focusProblem();
     const ticker = draft!.ticker.trim().toUpperCase();
@@ -130,6 +192,15 @@ export function InvestmentForm({
         ...draft!,
         ...(outdated
           ? { price: null, priceAt: null, priceSource: "typed" as const }
+          : {}),
+        ...(price !== null
+          ? {
+              price,
+              priceAt: now.at ?? new Date().toISOString(),
+              priceSource: now.at
+                ? ("twelvedata" as const)
+                : ("typed" as const),
+            }
           : {}),
         name: draft!.name.trim(),
         ticker,
@@ -155,11 +226,21 @@ export function InvestmentForm({
           id ? undefined : "Next you'll add what you bought and what you paid."
         }
       />
+      {!id && !property && (
+        <StockFinder
+          onPick={(stock) => void pick(stock)}
+          onOwn={(name) => {
+            change({ name });
+            nameBox.current?.focus();
+          }}
+        />
+      )}
       <Form className="piece-form" onSubmit={submit}>
         <Panel>
           <PanelBody>
             <Grid minItemWidth="15rem" gap="4">
               <TextField
+                ref={nameBox}
                 label="Name"
                 hint={
                   property
@@ -193,7 +274,6 @@ export function InvestmentForm({
               )}
               {!property && (
                 <>
-                  {" "}
                   <TextField
                     label="Ticker"
                     hint="Its short code on the market, like AAPL."
@@ -201,7 +281,11 @@ export function InvestmentForm({
                     autoComplete="off"
                     maxLength={20}
                     value={draft.ticker}
-                    onChange={(e) => change({ ticker: e.target.value })}
+                    onChange={(e) => {
+                      change({ ticker: e.target.value });
+                      // A fetched price was for the ticker before.
+                      if (now.at || now.loading) forgetPrice();
+                    }}
                   />
                   <Select
                     label="Market"
@@ -214,6 +298,7 @@ export function InvestmentForm({
                     }
                     onChange={(value) => {
                       const market = value as Market;
+                      forgetPrice();
                       change({
                         market,
                         currency: marketCurrency(market) ?? "",
@@ -248,6 +333,38 @@ export function InvestmentForm({
                 error={problems.rate}
                 when="today"
               />
+              {!id && !property && (
+                <DecimalField
+                  label={`Price of one unit now${
+                    draft.currency ? ` (${draft.currency})` : ""
+                  }`}
+                  hint={
+                    now.loading
+                      ? "Getting the latest price…"
+                      : now.at
+                        ? "The latest price, from Twelve Data."
+                        : (now.note ??
+                          (isUs && prices.connected === false ? (
+                            <>
+                              US prices can fill in on their own.{" "}
+                              <Link href={hrefFor({ name: "settings" })}>
+                                Add a free key in Settings
+                              </Link>
+                              .
+                            </>
+                          ) : (
+                            "You can add or change it later."
+                          )))
+                  }
+                  optional
+                  value={now.text}
+                  onChange={(text) => {
+                    asked.current += 1;
+                    setNow({ text, at: null });
+                  }}
+                  error={problems.price}
+                />
+              )}
               {!property && (
                 <TextField
                   label="Broker"

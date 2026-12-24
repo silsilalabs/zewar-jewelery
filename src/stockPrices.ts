@@ -53,6 +53,11 @@ export function parseQuote(body: unknown, ticker: string, now: Date): Quote {
   return { price, at: at.toISOString() };
 }
 
+/** Whether text could be a US ticker, before a request is spent on it. */
+export function isTicker(text: unknown): text is string {
+  return typeof text === "string" && /^[A-Z0-9.-]{1,20}$/i.test(text);
+}
+
 async function ask(path: string, key: string): Promise<unknown> {
   const response = await fetch(API + path, {
     headers: { Authorization: `apikey ${key}` },

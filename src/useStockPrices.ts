@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import type { Holding } from "./holdings.ts";
 import { RECHECK_MS, canPrice } from "./stockPrices.ts";
-import type { Refusal } from "./stockPrices.ts";
+import type { Quote, Refusal } from "./stockPrices.ts";
 import { getSupabase } from "./supabase.ts";
 
 export type StockPricesState = {
@@ -12,6 +12,8 @@ export type StockPricesState = {
   /** What went wrong with the last update, in plain words. */
   problem: string | null;
   refresh: () => void;
+  /** The latest price of a US ticker that isn't recorded yet. */
+  quote: (ticker: string) => Promise<Quote>;
   /** Saves a key. Rejects with a plain message when it isn't accepted. */
   connect: (key: string) => Promise<void>;
   disconnect: () => Promise<void>;
@@ -140,6 +142,16 @@ export function useStockPrices(
     return () => document.removeEventListener("visibilitychange", again);
   }, [connected, tickers, refresh]);
 
+  const quote = useCallback(async (ticker: string): Promise<Quote> => {
+    const supabase = await getSupabase();
+    if (!supabase) return { problem: "down" };
+    try {
+      return await call<Quote>(supabase, { action: "quote", ticker });
+    } catch {
+      return { problem: "down" };
+    }
+  }, []);
+
   const connect = useCallback(
     async (key: string) => {
       const supabase = await getSupabase();
@@ -168,6 +180,7 @@ export function useStockPrices(
     loading,
     problem,
     refresh: () => void refresh(),
+    quote,
     connect,
     disconnect,
   };

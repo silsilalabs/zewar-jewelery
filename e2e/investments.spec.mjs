@@ -285,3 +285,80 @@ test("a property is recorded, and zakat counts any mix of what's owned", async (
   await expect(property).not.toBeChecked();
   await expect(estimate).toContainText("25,000.00");
 });
+
+test("a stock is found by name, and its details and price fill in", async ({
+  page,
+}) => {
+  await signUp(page, newEmail());
+  const user = JSON.parse(
+    Buffer.from((await tokenOf(page)).split(".")[1], "base64url"),
+  ).sub;
+  await callAsServer("/rest/v1/zewar_price_keys", "POST", {
+    user_id: user,
+    twelve_data_key: "made-up-key",
+  });
+  const asked = [];
+  await page.route("**/functions/v1/stock-prices", (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "quote")
+      return route.fulfill({ json: { updated: 0, missing: [], waiting: 0 } });
+    asked.push(body.ticker);
+    return route.fulfill({
+      json: { price: 250_500_000, at: new Date().toISOString() },
+    });
+  });
+  await page.reload();
+  await page.goto("/#/investments/new");
+  const search = page.getByRole("searchbox", { name: "Find a stock or ETF" });
+  const price = page.getByLabel("Price of one unit now");
+
+  // A UAE company fills in too, but its price is typed.
+  await search.fill("emaar prop");
+  await page.getByRole("button", { name: /Emaar Properties/ }).click();
+  await expect(page.getByLabel("Ticker")).toHaveValue("EMAAR");
+  await expect(page.getByRole("button", { name: /Market/ })).toContainText(
+    "UAE",
+  );
+  await expect(price).toHaveValue("");
+
+  await search.fill("apple inc");
+  await expect(
+    page.getByRole("button", { name: /AAPL · Stock · US/ }),
+  ).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByLabel("Name")).toHaveValue("Apple Inc.");
+  await expect(page.getByLabel("Ticker")).toHaveValue("AAPL");
+  await expect(price).toHaveValue("250.5");
+  expect(asked).toEqual(["AAPL"]);
+  await page.getByRole("button", { name: "Add investment" }).click();
+
+  // The first purchase starts from that price while its date is today.
+  await page.getByRole("button", { name: "Add a record" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Price of one unit")).toHaveValue("250.5");
+  await dialog.getByRole("radio", { name: "Sold" }).click();
+  await expect(dialog.getByLabel("Price of one unit")).toHaveValue("");
+  await dialog.getByRole("radio", { name: "Bought" }).click();
+  await dialog.getByLabel("Units").fill("2");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(value(page)).toContainText("AED 1,839.92");
+  await expect(value(page)).toContainText("from Twelve Data");
+});
+
+test("a stock that isn't in the list can be added by hand", async ({
+  page,
+}) => {
+  await signUp(page, newEmail());
+  await page.goto("/#/investments/new");
+  await page
+    .getByRole("searchbox", { name: "Find a stock or ETF" })
+    .fill("Zzyzx Private Holding");
+  await expect(page.getByText("Nothing in the list matches")).toBeVisible();
+  await page.getByRole("button", { name: /^Add .* yourself$/ }).click();
+  await expect(page.getByLabel("Name")).toHaveValue("Zzyzx Private Holding");
+  await expect(page.getByLabel("Name")).toBeFocused();
+  await page.getByLabel("Price of one unit now").fill("12.5");
+  await page.getByRole("button", { name: "Add investment" }).click();
+  await addRecord(page, "Bought", { Units: "2", "Price of one unit": "10" });
+  await expect(value(page)).toContainText("AED 91.81");
+});

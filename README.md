@@ -8,7 +8,7 @@ Zewar needs an account. People sign in with an email and password or with Google
 
 - **Pieces:** name, type, metal (gold, silver, platinum, palladium), purity (gold by karat, the others by fineness such as 925 sterling or 950 platinum), metal weight and total weight, purchase date and shop, total paid, making charges, an estimate for stones, condition, status (owned, sold, given away), tags, notes and up to 12 photos.
 - **Coins and bars:** a coin or bar is a piece too, with its mint or brand and serial number. The premium over metal value takes the place of making charges.
-- **Investments:** stocks and ETFs on any market, with every purchase, sale, fee and dividend, and the profit they add up to. You enter prices yourself. With your own free Twelve Data key, US ones update on their own.
+- **Investments:** stocks and ETFs on any market, found by name or ticker or typed in yourself, with every purchase, sale, fee and dividend, and the profit they add up to. You enter prices yourself. With your own free Twelve Data key, US ones update on their own.
 - **Property:** what you paid, buying costs, money put in since, rent, and your own estimate of what it's worth.
 - **Portfolio:** what everything is worth today, what you paid, the gain or loss, a breakdown by metal and purity, sold pieces against their cost, and, when you hold one metal, the fine-metal price at which your collection covers what you paid.
 - **Rates:** the live price in AED per gram for each metal and purity. You can enter the rate your jeweller quotes for any of them and Zewar uses it in place of the live price.
@@ -53,6 +53,7 @@ Spot is not what a shop pays you. Jewellers in Dubai buy back a little under the
 - `index.html`: loads the browser and phone icons from `@silsilalabs/ui/icons/zewar/`.
 - `src/metals.ts`: metals, purities, valuation and the portfolio totals. Pure, tested in `test/metals.test.mjs`.
 - `src/holdings.ts`: investments, their average cost and profit. Pure, tested in `test/holdings.test.mjs`. `src/cloudHoldings.ts` keeps them in the account.
+- `src/stocks/`: the list searched when adding a stock or ETF, and the search, tested in `test/stocks.test.mjs`. UAE companies are kept by hand in `known.ts`. `us.json` and `world.json` come from [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase) (open source, MIT licence, in `src/stocks/LICENSE`). Run `node scripts/stocks.mjs` to update them.
 - `src/stockPrices.ts`: reads Twelve Data's prices, used by `supabase/functions/stock-prices`. Tested in `test/stockPrices.test.mjs`.
 - `src/zakat.ts`: the zakat estimate. Tested in `test/zakat.test.mjs`.
 - `src/prices.ts`: reads the live and stored prices. `supabase/functions/prices` uses it to store them. Tested in `test/prices.test.mjs`.

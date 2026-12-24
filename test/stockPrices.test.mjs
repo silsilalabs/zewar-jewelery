@@ -4,6 +4,7 @@ import { demoHoldings } from "../src/demo.ts";
 import {
   canPrice,
   fetchQuote,
+  isTicker,
   keyWorks,
   parseQuote,
 } from "../src/stockPrices.ts";
@@ -82,4 +83,10 @@ test("the key goes in a header, not the address, and failures are quiet", async 
   };
   assert.deepEqual(await fetchQuote("BLBD", "k"), { problem: "down" });
   await assert.rejects(keyWorks("k"));
+});
+
+test("only something shaped like a ticker is asked about", () => {
+  for (const good of ["AAPL", "brk.b", "BF-B"]) assert.ok(isTicker(good));
+  for (const bad of ["", "A&B=1", "two words", "A".repeat(21), null, 5])
+    assert.ok(!isTicker(bad));
 });
