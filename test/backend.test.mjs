@@ -77,8 +77,8 @@ test("half-set, insecure, or secret configs fail loudly", () => {
 
 test("magic links return to the account route and callback params are removed", () => {
   assert.equal(
-    authRedirectFrom("https://app.example/base/?code=old#/app"),
-    "https://app.example/base/#/account",
+    authRedirectFrom("https://app.example/base/?code=old#/account"),
+    "https://app.example/base/#/",
   );
   assert.equal(
     withoutAuthParams(

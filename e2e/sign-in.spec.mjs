@@ -158,7 +158,8 @@ test("a forgotten password can be replaced", async ({ page, isMobile }) => {
   await choosePassword(page, "another-made-up-one");
   await signedInAs(page, email);
   await page.reload();
-  await signedInAs(page, email);
+  // Reloading the account page stays there.
+  await expect(page.getByText(`You are signed in as ${email}.`)).toBeVisible();
   await signOut(page, isMobile);
 
   await trySignIn(page, email, PASSWORD);
@@ -251,6 +252,13 @@ test("nobody can reach someone else's pieces or photos", async ({
 
 test("a signed-in person can make a code to connect Sifr", async ({ page }) => {
   await signUp(page, newEmail());
+  await expect(
+    page.getByText("Sifr is the Silsila Labs budget app"),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open Sifr/ })).toHaveAttribute(
+    "href",
+    "https://qadr.silsilalabs.com/",
+  );
   await page.getByRole("button", { name: "Connect Sifr" }).click();
   await expect(page.getByText(/^ZW(-[2-9A-Z]{4}){3}$/)).toBeVisible();
 });

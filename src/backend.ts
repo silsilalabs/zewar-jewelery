@@ -61,11 +61,11 @@ export function isSecretKey(key: string): boolean {
   }
 }
 
-/** Where an emailed link or Google returns to: this page's address with the account route, without old auth params. */
+/** Where an emailed link or Google returns to: the home page at this address, without old auth params. */
 export function authRedirectFrom(href: string): string {
   const url = new URL(href);
   url.search = "";
-  url.hash = "#/account";
+  url.hash = "#/";
   return url.toString();
 }
 

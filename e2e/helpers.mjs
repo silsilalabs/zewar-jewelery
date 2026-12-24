@@ -83,8 +83,14 @@ async function linkFrom(email, ask) {
 
 export const PASSWORD = "made-up-password-1";
 
-export const signedInAs = (page, email) =>
-  expect(page.getByText(`You are signed in as ${email}.`)).toBeVisible();
+/** Checks that signing in opened the home page, then which account it is on the account page. */
+export async function signedInAs(page, email) {
+  await expect(
+    page.getByRole("link", { name: "Portfolio", exact: true }).first(),
+  ).toHaveAttribute("aria-current", "page");
+  await page.goto("/#/account");
+  await expect(page.getByText(`You are signed in as ${email}.`)).toBeVisible();
+}
 
 const emailBox = (page) => page.getByRole("textbox", { name: /email/i });
 const passwordBox = (page) =>
