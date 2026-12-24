@@ -2,10 +2,49 @@
  * Zewar-specific domain tokens layered over `@silsilalabs/ui/styles.css` (`data-brand="zewar"`).
  *
  * Shared Sapphire Signet brand colours (`--sl-primary`, `--sl-secondary`, `--sl-icon-bg`,
- * `--sl-highlight`, surfaces, status colours, typography, spacing, and radii) come from
+ * `--sl-highlight`, light surfaces, status colours, typography, spacing, and radii) come from
  * `@silsilalabs/tokens` via `@silsilalabs/ui/styles.css`.
+ *
+ * The package has one set of dark neutrals for every brand, tinted plum to suit Sifr, so the
+ * dark surfaces, text and lines below are Zewar's own, tinted sapphire.
  */
 [data-brand="zewar"] {
   --zw-gain: var(--sl-success-fg);
   --zw-loss: var(--sl-danger-fg);
+  --zw-rate-bg: color-mix(in srgb, var(--sl-highlight) 14%, var(--sl-surface));
+}
+
+/* Amber mixed into the sapphire surface turns olive, so dark rate tiles name their own. */
+@media screen {
+  [data-brand="zewar"][data-theme="dark"] {
+    --zw-rate-bg: #3a2f22;
+  }
+}
+
+/*
+ * In the package's token layer, so its component styles still win. Screen only, because the
+ * package prints in light colours whatever the theme.
+ */
+@layer sl.tokens {
+  @media screen {
+    [data-brand="zewar"][data-theme="dark"] {
+      --sl-canvas: #0e1522;
+      --sl-surface: #162030;
+      --sl-surface-raised: #1e2a3d;
+      --sl-sunken: #0a101a;
+      --sl-text: #eef3fb;
+      --sl-scrim: rgba(6, 10, 17, 0.72);
+      --sl-overlay: rgba(6, 10, 17, 0.72);
+    }
+  }
+
+  /* Left to the package when more contrast is asked for: it strengthens these itself. */
+  @media screen and (not (prefers-contrast: more)) {
+    [data-brand="zewar"][data-theme="dark"] {
+      --sl-muted: #aeb9ca;
+      --sl-faint: #4d5a6e;
+      --sl-line: #2a384d;
+      --sl-control-border: #76859b;
+    }
+  }
 }
