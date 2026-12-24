@@ -154,6 +154,10 @@ test("the table refuses values the app would never write", async () => {
       "insert into public.zewar_pieces (name, fineness, weight_mg, price_paid, making_charges) values ('x', 916, 1, 10, 20)",
     ],
     [
+      "icon",
+      "insert into public.zewar_pieces (name, fineness, weight_mg, icon) values ('x', 916, 1, '<b>')",
+    ],
+    [
       "sold without price",
       "insert into public.zewar_pieces (name, fineness, weight_mg, status) values ('x', 916, 1, 'sold')",
     ],
@@ -302,6 +306,7 @@ test("the row the app writes for a piece is accepted and reads back the same", a
     makingCharges: 45000,
     heldAsSavings: true,
     tags: ["wedding"],
+    icon: "bangle-kada",
   };
   const row = pieceToRow(piece);
   const columns = Object.keys(row);
@@ -338,6 +343,7 @@ test("the row the app writes for a piece is accepted and reads back the same", a
   assert.equal(back.makingCharges, 45000);
   assert.equal(back.heldAsSavings, true);
   assert.deepEqual(back.tags, ["wedding"]);
+  assert.equal(back.icon, "bangle-kada");
 });
 
 // Zewar's edge function runs as service_role.

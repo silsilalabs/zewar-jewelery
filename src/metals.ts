@@ -2,6 +2,8 @@
 // Money is held in fils (1 AED = 100 fils) and weight in milligrams, both whole numbers.
 // Purity is fineness in parts per thousand: 22K gold is 916, sterling silver 925.
 
+import type { PieceIconId } from "./pieceIcons.ts";
+
 export const TROY_OUNCE_GRAMS = 31.1034768;
 /** The UAE dirham has been pegged to the US dollar at this rate since 1997. */
 export const AED_PER_USD = 3.6725;
@@ -181,6 +183,8 @@ export type Piece = {
   notes: string;
   tags: string[];
   photoIds: string[];
+  /** The shape shown when there's no photo, or null for the usual one for its type. */
+  icon: PieceIconId | null;
   created: string;
   updated: string;
 };

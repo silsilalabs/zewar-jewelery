@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { Amount, Card, Heading, Image, Link, Text } from "@silsilalabs/ui";
 import type { CardProps, ImageProps } from "@silsilalabs/ui";
 import { formatPercent } from "./metals.ts";
+import type { Piece } from "./metals.ts";
+import { PieceIcon } from "./PieceIcon.tsx";
+import { shownIcon } from "./pieceIcons.ts";
 import type { PieceStore } from "./store.ts";
 
 /** Domain card wrapping `@silsilalabs/ui` Card without copying library styles. */
@@ -122,6 +125,24 @@ export function Photo({
       // The photo is already in memory, so there is nothing to put off.
       loading="eager"
     />
+  );
+}
+
+/** A piece's small picture in a list: its first photo, or its shape when it has none. */
+export function PieceThumb({
+  store,
+  piece,
+}: {
+  store: PieceStore;
+  piece: Piece;
+}) {
+  const [photo] = piece.photoIds;
+  return photo ? (
+    <Photo store={store} id={photo} alt="" className="thumb" radius="control" />
+  ) : (
+    <span className="thumb icon-tile">
+      <PieceIcon icon={shownIcon(piece)} />
+    </span>
   );
 }
 

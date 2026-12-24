@@ -173,6 +173,7 @@ const SAMPLES: Sample[] = [
     pricePaid: 18_000,
     makingCharges: 9_500,
     condition: "good",
+    icon: "bracelet-charms",
   },
   {
     id: "demo-platinum-band",
@@ -186,6 +187,7 @@ const SAMPLES: Sample[] = [
     pricePaid: 165_000,
     makingCharges: 70_000,
     condition: "excellent",
+    icon: "ring-band",
   },
   {
     id: "demo-old-chain",
@@ -199,6 +201,7 @@ const SAMPLES: Sample[] = [
     pricePaid: 168_000,
     makingCharges: 18_000,
     condition: "worn",
+    icon: "chain-rope",
     status: "sold",
     soldDate: "2025-10-12",
     soldPrice: 360_000,
@@ -227,6 +230,7 @@ export function demoPieces(now: Date): Piece[] {
     notes: "",
     tags: [],
     photoIds: [],
+    icon: null,
     created: stamp,
     updated: stamp,
     ...sample,

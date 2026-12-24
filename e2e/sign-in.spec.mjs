@@ -67,6 +67,29 @@ test("a piece can be edited and deleted", async ({ page }) => {
   await expect(page.getByText("No owned pieces.")).toBeVisible();
 });
 
+test("a piece without a photo shows its shape, and a picked one is kept", async ({
+  page,
+}) => {
+  await signUp(page, newEmail());
+  const id = await addPiece(page, "Test earrings");
+  await page.goto(`/#/pieces/${id}/edit`);
+  await page.getByRole("button", { name: "Remove photo 1" }).click();
+  await expect(page.getByRole("radio", { name: "Solitaire" })).toBeChecked();
+  await page.getByRole("button", { name: "Show shapes for other" }).click();
+  await page.getByRole("radio", { name: "Jhumka" }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Test earrings", level: 1 }),
+  ).toBeVisible();
+
+  await page.goto("/#/pieces");
+  await page.reload();
+  const row = page.getByRole("listitem").filter({ hasText: "Test earrings" });
+  await expect(row.locator(".piece-icon")).toBeVisible();
+  await page.goto(`/#/pieces/${id}/edit`);
+  await expect(page.getByRole("radio", { name: "Jhumka" })).toBeChecked();
+});
+
 test("a confirmation link opened in another browser still confirms the account", async ({
   page,
   browser,

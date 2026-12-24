@@ -7,6 +7,7 @@ import {
   isStandard,
   purityLabel,
 } from "./metals.ts";
+import { isPieceIcon } from "./pieceIcons.ts";
 import type { Condition, Metal, Piece, PieceType, Status } from "./metals.ts";
 
 export const PIECE_TYPES: Record<PieceType, string> = {
@@ -67,6 +68,7 @@ export function blankPiece(now: Date): Piece {
     notes: "",
     tags: [],
     photoIds: [],
+    icon: null,
     created: stamp,
     updated: stamp,
   };
@@ -163,6 +165,7 @@ export function normalizePiece(raw: unknown): Piece | null {
           .filter((t): t is string => typeof t === "string")
           .slice(0, 12)
       : [],
+    icon: isPieceIcon(r.icon) ? r.icon : null,
     created: stamp,
     updated: typeof r.updated === "string" ? r.updated : stamp,
   };

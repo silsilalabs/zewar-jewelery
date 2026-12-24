@@ -48,6 +48,14 @@ test("a piece kept out of Sifr stays out after the trip to a row and back", () =
   assert.equal(rowToPiece(older, []).includeInSifr, true);
 });
 
+test("a picked icon survives the trip, and rows from before icons have none", () => {
+  const row = pieceToRow(piece({ icon: "ring-halo" }));
+  assert.equal(rowToPiece(row, []).icon, "ring-halo");
+  const { icon, ...older } = row;
+  assert.equal(icon, "ring-halo");
+  assert.equal(rowToPiece(older, []).icon, null);
+});
+
 test("values the database would refuse are dropped or trimmed before writing", () => {
   const row = pieceToRow(
     piece({
