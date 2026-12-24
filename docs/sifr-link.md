@@ -62,6 +62,39 @@ For a day after linking, if Sifr has its own weighed metal items, it offers once
 
 No photos, notes, shops, purchase dates or piece names leave Zewar.
 
+### Stocks, ETFs and property
+
+These are shared only when the person turns them on. Each link holds three choices (`zewar_links.share_jewellery`, `share_investments` for stocks and ETFs, `share_property`). They're agreed when the code is made, and `zewar_set_link_sharing` changes them later without a new code. Jewellery starts on and the others off, for links made before the choices existed too. One holding can be kept out with `zewar_holdings.include_in_sifr`.
+
+The summary says what is shared, and lists each holding still owned:
+
+```json
+{
+  "asOf": "2027-01-05T10:00:00Z",
+  "canImport": false,
+  "holdings": [],
+  "shares": { "jewellery": true, "investments": true, "property": false },
+  "investments": [
+    {
+      "id": "6f1d2c3b-4a59-4e8f-9a7b-1c2d3e4f5a6b",
+      "kind": "etf",
+      "name": "Example World ETF",
+      "valueFils": 1250000,
+      "costFils": 1100000,
+      "priceAt": "2027-01-04T21:00:00Z"
+    }
+  ]
+}
+```
+
+- `kind` is `stock`, `etf` or `property`. `id` stays the same for as long as the holding is in Zewar.
+- `valueFils` is worked out by the same code as Zewar's own pages, in dirhams at the holding's rate in Zewar, so Sifr uses it as it is. It's `null` while the holding has no price.
+- `costFils` is what was paid for the units still held.
+- Tickers, brokers, notes, purchase dates, sales, dividends and rent never leave Zewar.
+- A kind that is off in `shares` says nothing about what the person owns. A holding missing from a kind that is on was sold, deleted or kept out, so Sifr stops counting it. An answer without `shares` comes from an older Zewar and is jewellery only.
+- Property is sent at its full value. Zewar doesn't record money owed on it.
+- Share prices are the last ones Zewar saved. Asking for the summary doesn't fetch new ones.
+
 ### Why not shared sign-in or OAuth
 
 - Shared sign-in means one Supabase project; see the trade-off in [plan.md](plan.md).
@@ -69,7 +102,7 @@ No photos, notes, shops, purchase dates or piece names leave Zewar.
 
 ### Security notes
 
-- The token only reads one summary. It can't read pieces, photos or anything else. The only write it can ever make is the one-time move above, which the person starts.
+- The token only reads one summary, of what the person chose to share. It can't read anything else. The only write it can ever make is the one-time move above, which the person starts.
 - Tokens and codes are stored hashed in Zewar. The token sits only in Sifr's edge-function-only table, never in the browser.
 - Codes expire after 10 minutes and lock after 5 wrong tries.
 - Sifr's edge function calls Zewar's at a fixed address from an environment variable, never one taken from a request.
@@ -82,6 +115,8 @@ Zewar:
 - [x] Stage-2 schema run in that project
 - [x] `zewar_link_codes` and `zewar_links` tables and the `sifr` edge function (exchange, summary, import, revoke)
 - [x] Connected apps screen
+- [x] Sharing choices, and stocks, ETFs and property in the summary
+- [ ] The choices in Connected apps, and a switch on each investment
 
 Sifr:
 
@@ -89,3 +124,4 @@ Sifr:
 - [ ] `qadr_zewar_links`
 - [ ] Connect Zewar in settings: code entry, the `zewar-link` edge function, disconnect
 - [ ] The optional move into Zewar
+- [ ] Stocks, ETFs and property by name, which can collapse into one Investments line

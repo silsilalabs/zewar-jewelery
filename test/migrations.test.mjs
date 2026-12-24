@@ -804,3 +804,65 @@ test("only a property says what it's for, and it has to", async () => {
   ])
     await assert.rejects(add(...bad), /violates check/, bad.join());
 });
+
+test("a link shares only what was agreed, and only its owner can change that", async () => {
+  const db = await database();
+  await as(db, ALICE, insertPiece, ["Ring"]);
+  const owner = async (hash) =>
+    (
+      await asServer(
+        db,
+        `select share_jewellery, share_investments, share_property
+          from public.zewar_link_owner($1)`,
+        [hash],
+      )
+    ).rows[0];
+  const pieces = async (hash) =>
+    (await asServer(db, "select * from public.zewar_link_holdings($1)", [hash]))
+      .rows.length;
+
+  // A code made without choosing shares what links always have.
+  await exchange(db, await newCode(db, ALICE));
+  assert.deepEqual(await owner(TOKEN_HASH), {
+    share_jewellery: true,
+    share_investments: false,
+    share_property: false,
+  });
+  assert.equal(await pieces(TOKEN_HASH), 1);
+
+  const { rows } = await as(
+    db,
+    ALICE,
+    "select public.zewar_create_link_code(false, true, false) as code",
+  );
+  await exchange(db, rows[0].code, OTHER_HASH);
+  assert.deepEqual(await owner(OTHER_HASH), {
+    share_jewellery: false,
+    share_investments: true,
+    share_property: false,
+  });
+  assert.equal(await pieces(OTHER_HASH), 0);
+
+  const { id } = (
+    await as(
+      db,
+      ALICE,
+      "select id, share_investments from public.zewar_links where revoked_at is null",
+    )
+  ).rows[0];
+  const change =
+    "select public.zewar_set_link_sharing($1, true, false, true) as done";
+  assert.equal((await as(db, BOB, change, [id])).rows[0].done, false);
+  assert.equal((await owner(OTHER_HASH)).share_investments, true);
+  await assert.rejects(as(db, null, change, [id]), /permission denied/);
+  await assert.rejects(
+    as(db, ALICE, "update public.zewar_links set share_property = true"),
+    /permission denied/,
+  );
+  assert.equal((await as(db, ALICE, change, [id])).rows[0].done, true);
+  assert.deepEqual(await owner(OTHER_HASH), {
+    share_jewellery: true,
+    share_investments: false,
+    share_property: true,
+  });
+});
