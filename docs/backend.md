@@ -100,7 +100,7 @@ Check it with `select * from zewar_metal_prices`; `fetched_at` should never be m
 
 ## Automatic US prices
 
-`supabase/functions/stock-prices` fills in the price of a person's US stocks and ETFs from Twelve Data, with the key they add in Settings. Twelve Data's free plan is for one person's own use, so there is no shared key. Keys are in `zewar_price_keys`, which only the function can read. A person's refreshes share one limit of 8 holdings a minute, however many pages are open, and skip any asked about in the last 15 minutes, to stay inside the free plan's 8 requests a minute and 800 a day.
+`supabase/functions/stock-prices` fills in the price of a person's US stocks and ETFs from Twelve Data, with the key they add in Settings. It also gives the latest price of a US stock while it's being added. Twelve Data's free plan is for one person's own use, so there is no shared key. Keys are in `zewar_price_keys`, which only the function can read. A person's requests share one limit of 8 tickers a minute, however many pages are open, and refreshes skip any asked about in the last 15 minutes, to stay inside the free plan's 8 requests a minute and 800 a day.
 
 To turn it on for a project, run `npx supabase db push`, then `npx supabase functions deploy stock-prices`. The function also uses `src/stockPrices.ts`, `src/holdings.ts`, `src/holdingRows.ts` and `src/metals.ts`, so deploy it again after changing any of them.
 
