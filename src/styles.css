@@ -135,7 +135,7 @@ body {
 .rate-grid div {
   padding: var(--sl-space-3);
   border-radius: var(--sl-radius-control);
-  background: var(--zw-rate-bg);
+  background: color-mix(in srgb, var(--sl-secondary) 60%, var(--sl-surface));
 }
 .rate-grid dt {
   font-size: var(--sl-type-label-size);

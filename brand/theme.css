@@ -11,14 +11,6 @@
 [data-brand="zewar"] {
   --zw-gain: var(--sl-success-fg);
   --zw-loss: var(--sl-danger-fg);
-  --zw-rate-bg: color-mix(in srgb, var(--sl-highlight) 14%, var(--sl-surface));
-}
-
-/* Amber mixed into the sapphire surface turns olive, so dark rate tiles name their own. */
-@media screen {
-  [data-brand="zewar"][data-theme="dark"] {
-    --zw-rate-bg: #3a2f22;
-  }
 }
 
 /*
