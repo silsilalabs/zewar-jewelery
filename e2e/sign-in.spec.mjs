@@ -127,7 +127,14 @@ test("a forgotten password can be replaced", async ({ page, isMobile }) => {
   await signOut(page, isMobile);
 
   await page.goto(await requestReset(page, email));
+  await expect(
+    page.getByRole("heading", { name: "Choose a new password" }),
+  ).toBeVisible();
+  // Reloading before saving still asks, and once saved it doesn't ask again.
+  await page.reload();
   await choosePassword(page, "another-made-up-one");
+  await signedInAs(page, email);
+  await page.reload();
   await signedInAs(page, email);
   await signOut(page, isMobile);
 

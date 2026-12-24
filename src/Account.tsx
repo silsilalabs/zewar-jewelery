@@ -34,6 +34,26 @@ export type AuthState = {
   choosingPassword: boolean;
 };
 
+// Kept for this tab, so reloading before choosing a password asks again.
+const CHOOSING_KEY = "zewar.choosing-password";
+
+function wasChoosingPassword(): boolean {
+  try {
+    return sessionStorage.getItem(CHOOSING_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberChoosing(choosing: boolean) {
+  try {
+    if (choosing) sessionStorage.setItem(CHOOSING_KEY, "1");
+    else sessionStorage.removeItem(CHOOSING_KEY);
+  } catch {
+    // Without storage, a reload skips the question and the old password stays.
+  }
+}
+
 /** Tracks the signed-in session and any error from returning by an emailed link or Google. */
 export function useSession(): AuthState {
   const [state, setState] = useState<AuthState>(() => ({
@@ -55,16 +75,13 @@ export function useSession(): AuthState {
       const listener = supabase.auth.onAuthStateChange((event, next) => {
         // The code below reports the first session, along with any error.
         if (event === "INITIAL_SESSION") return;
+        // Other open tabs hear about a reset link too; only the one it opened should ask.
+        if (event === "PASSWORD_RECOVERY" && hadCode) rememberChoosing(true);
+        if (event === "USER_UPDATED" || !next) rememberChoosing(false);
         setState((previous) => ({
           session: next,
           callbackError: next ? null : previous.callbackError,
-          // Other open tabs hear this too; only the one the link opened should ask.
-          choosingPassword:
-            event === "PASSWORD_RECOVERY"
-              ? hadCode
-              : event !== "USER_UPDATED" &&
-                next !== null &&
-                previous.choosingPassword,
+          choosingPassword: wasChoosingPassword(),
         }));
       });
       unsubscribe = () => listener.data.subscription.unsubscribe();
@@ -75,8 +92,8 @@ export function useSession(): AuthState {
       if (cleaned) history.replaceState(history.state, "", cleaned);
       if (!active) return;
       setState((previous) => ({
-        ...previous,
         session: data.session,
+        choosingPassword: data.session !== null && wasChoosingPassword(),
         callbackError: data.session
           ? null
           : (previous.callbackError ??
