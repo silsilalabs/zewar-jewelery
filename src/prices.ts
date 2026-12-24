@@ -1,9 +1,15 @@
-// Live metal prices. xaus.com serves free, keyless, CORS-open prices (https://xaus.com/api):
+// Live metal prices, from two sources and a stored copy, tried in this order:
+// 1. xaus.com serves free, keyless, CORS-open prices (https://xaus.com/api):
 // gold in AED per gram and silver in US dollars per ounce from its spot endpoint, and
-// platinum and palladium as daily closes from its chart endpoint. They are indicative
-// mid-market rates, not a shop's buy or sell price.
+// platinum and palladium as daily closes from its chart endpoint.
+// 2. gold-api.com (https://gold-api.com/docs), also free, keyless and CORS-open, fills in
+// whatever xaus.com couldn't: all four metals in US dollars per ounce.
+// 3. zewar_metal_prices in Supabase holds the last known prices, saved every half hour by
+// supabase/functions/prices, which runs this same file.
+// They are indicative mid-market rates, not a shop's buy or sell price.
 import {
   AED_PER_USD,
+  METALS,
   TROY_OUNCE_GRAMS,
   filsPerGramFromUsdPerOunce,
 } from "./metals.ts";
@@ -13,6 +19,17 @@ export const SPOT_URL = "https://xaus.com/api/v1/spot?currency=AED&unit=gram";
 export function chartUrl(symbol: "silver" | "platinum" | "palladium"): string {
   return `https://xaus.com/api/v1/chart?symbol=${symbol}&range=5d&interval=1d`;
 }
+export function goldApiUrl(metal: Metal): string {
+  return `https://api.gold-api.com/price/${GOLD_API_SYMBOLS[metal]}`;
+}
+const GOLD_API_SYMBOLS: Record<Metal, string> = {
+  gold: "XAU",
+  silver: "XAG",
+  platinum: "XPT",
+  palladium: "XPD",
+};
+/** How long one request may take before the next source is tried. */
+const REQUEST_TIMEOUT_MS = 8000;
 /** How long a fetched price is used before asking again. */
 export const SPOT_MAX_AGE_MS = 15 * 60 * 1000;
 
@@ -34,8 +51,12 @@ export type Spot = {
   source: string;
   /** Metals whose price couldn't be refreshed and is kept from an earlier fetch. */
   carried?: Metal[];
+  /** Metals priced at their last daily close rather than live. */
+  dailyClose?: Metal[];
   /** True when the source itself flagged the gold price as old. */
   stale: boolean;
+  /** True when no source answered, so these are the last prices anyone fetched. */
+  lastKnown?: boolean;
 };
 
 function finite(value: unknown): number | null {
@@ -136,6 +157,75 @@ export function parseChart(body: unknown, metal: Metal): number | null {
   return null;
 }
 
+/** Reads a gold-api.com price response, in US dollars per ounce, as fils per fine gram. */
+export function parseGoldApi(
+  body: unknown,
+  metal: Metal,
+): { fils: number; asOf: string | null } | null {
+  const root = record(body);
+  if (
+    !root ||
+    root.symbol !== GOLD_API_SYMBOLS[metal] ||
+    root.currency !== "USD"
+  )
+    return null;
+  const price = finite(root.price);
+  if (price === null) return null;
+  const fils = sane(metal, filsPerGramFromUsdPerOunce(price) / 100);
+  return fils === null ? null : { fils, asOf: dateText([root.updatedAt]) };
+}
+
+/** One row of zewar_metal_prices: a metal's last known price. */
+export type StoredPrice = {
+  metal: Metal;
+  fils_per_gram: number;
+  as_of: string;
+  fetched_at: string;
+  source: string;
+};
+
+/** Reads the stored prices as a last-known Spot. Null without a usable gold price. */
+export function parseStored(body: unknown): Spot | null {
+  if (!Array.isArray(body)) return null;
+  const prices: Partial<Record<Metal, number>> = {};
+  let gold: Record<string, unknown> | null = null;
+  for (const item of body) {
+    const row = record(item);
+    const metal = row?.metal as Metal;
+    if (!row || !Object.hasOwn(SANE_AED_PER_GRAM, metal)) continue;
+    const price = finite(row.fils_per_gram);
+    const fils = sane(metal, price === null ? null : price / 100);
+    if (fils === null) continue;
+    prices[metal] = fils;
+    if (metal === "gold") gold = row;
+  }
+  const asOf = gold && dateText([gold.as_of]);
+  const fetchedAt = gold && dateText([gold.fetched_at]);
+  if (!gold || !asOf || !fetchedAt) return null;
+  return {
+    filsPerFineGram: prices,
+    asOf,
+    fetchedAt,
+    source: String(gold.source),
+    stale: false,
+    lastKnown: true,
+  };
+}
+
+/** The newer of this device's saved prices and the stored ones, for when no source answers. */
+export function lastKnownSpot(
+  saved: Spot | null,
+  stored: Spot | null,
+): Spot | null {
+  if (!saved && !stored) return null;
+  const newest =
+    !stored || (saved && Date.parse(saved.asOf) >= Date.parse(stored.asOf))
+      ? saved!
+      : stored;
+  const other = newest === saved ? stored : saved;
+  return { ...mergeSpot(other, newest), lastKnown: true };
+}
+
 /**
  * Combines a new fetch with the last saved one, so a metal whose feed failed this
  * time keeps its last known price (and is listed in carried) instead of vanishing.
@@ -155,46 +245,133 @@ export function mergeSpot(previous: Spot | null, next: Spot): Spot {
 }
 
 export function isFresh(spot: Spot | null, now: Date): boolean {
-  if (!spot) return false;
+  if (!spot || spot.lastKnown) return false;
   return now.getTime() - Date.parse(spot.fetchedAt) < SPOT_MAX_AGE_MS;
 }
 
-async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, {
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok)
-    throw new Error(`The price service answered ${response.status}.`);
-  return response.json();
+async function getJson(
+  url: string,
+  signal?: AbortSignal,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
+  // Stands in for AbortSignal.any, which older phones lack.
+  const controller = new AbortController();
+  const abort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort);
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: "application/json", ...headers },
+    });
+    if (!response.ok)
+      throw new Error(`The price service answered ${response.status}.`);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 
-/** Gold must load; silver, platinum and palladium are added when their prices load too. */
-export async function fetchSpot(signal?: AbortSignal): Promise<Spot> {
-  const [spotBody, ...charts] = await Promise.allSettled([
-    getJson(SPOT_URL, signal),
-    getJson(chartUrl("platinum"), signal),
-    getJson(chartUrl("palladium"), signal),
+/** The body, or null when the request fails for any reason. */
+function tryJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  return getJson(url, signal).catch(() => null);
+}
+
+async function fetchXaus(signal?: AbortSignal): Promise<Spot | null> {
+  const [spotBody, platinum, palladium] = await Promise.all([
+    tryJson(SPOT_URL, signal),
+    tryJson(chartUrl("platinum"), signal),
+    tryJson(chartUrl("palladium"), signal),
   ]);
-  if (spotBody.status === "rejected") throw spotBody.reason;
-  const spot = parseSpot(spotBody.value, new Date());
-  if (!spot) throw new Error("The price service sent no usable gold price.");
-  const others: Metal[] = ["platinum", "palladium"];
-  charts.forEach((result, i) => {
-    if (result.status !== "fulfilled") return;
-    const fils = parseChart(result.value, others[i]);
-    if (fils !== null) spot.filsPerFineGram[others[i]] = fils;
-  });
-  if (spot.filsPerFineGram.silver === undefined) {
-    try {
-      const fils = parseChart(
-        await getJson(chartUrl("silver"), signal),
-        "silver",
+  const spot = parseSpot(spotBody, new Date());
+  if (!spot) return null;
+  const dailyClose: Metal[] = [];
+  const add = (metal: Metal, body: unknown) => {
+    const fils = parseChart(body, metal);
+    if (fils === null) return;
+    spot.filsPerFineGram[metal] = fils;
+    dailyClose.push(metal);
+  };
+  add("platinum", platinum);
+  add("palladium", palladium);
+  if (spot.filsPerFineGram.silver === undefined)
+    add("silver", await tryJson(chartUrl("silver"), signal));
+  return dailyClose.length ? { ...spot, dailyClose } : spot;
+}
+
+async function fetchGoldApi(
+  metals: readonly Metal[],
+  signal?: AbortSignal,
+): Promise<{ prices: Spot["filsPerFineGram"]; goldAsOf: string | null }> {
+  const prices: Spot["filsPerFineGram"] = {};
+  let goldAsOf: string | null = null;
+  await Promise.all(
+    metals.map(async (metal) => {
+      const found = parseGoldApi(
+        await tryJson(goldApiUrl(metal), signal),
+        metal,
       );
-      if (fils !== null) spot.filsPerFineGram.silver = fils;
-    } catch {
-      // Silver stays unpriced this time.
-    }
+      if (!found) return;
+      prices[metal] = found.fils;
+      if (metal === "gold") goldAsOf = found.asOf;
+    }),
+  );
+  return { prices, goldAsOf };
+}
+
+/**
+ * Today's prices from xaus.com, with gold-api.com filling in what it didn't have, or
+ * replacing it when its gold price is missing or marked old. Gold must load; the other
+ * metals are added when they do.
+ */
+export async function fetchSpot(signal?: AbortSignal): Promise<Spot> {
+  const first = await fetchXaus(signal);
+  signal?.throwIfAborted();
+  const missing =
+    !first || first.stale
+      ? METALS
+      : METALS.filter((metal) => first.filsPerFineGram[metal] === undefined);
+  if (first && !missing.length) return first;
+  const { prices, goldAsOf } = await fetchGoldApi(missing, signal);
+  signal?.throwIfAborted();
+  if (prices.gold !== undefined) {
+    const now = new Date().toISOString();
+    return {
+      filsPerFineGram: prices,
+      asOf: goldAsOf ?? now,
+      fetchedAt: now,
+      source: "gold-api.com",
+      stale: false,
+    };
   }
-  return spot;
+  if (!first) throw new Error("No live gold price could be reached.");
+  // A price marked old is still better than none, so xaus.com's own prices stay.
+  return Object.keys(prices).length
+    ? {
+        ...first,
+        filsPerFineGram: { ...prices, ...first.filsPerFineGram },
+        source: `${first.source} and gold-api.com`,
+      }
+    : first;
+}
+
+/** The last prices our own server saved, or null when there are none to be had. */
+export async function fetchStored(
+  backend: { url: string; key: string } | null,
+  signal?: AbortSignal,
+): Promise<Spot | null> {
+  if (!backend) return null;
+  try {
+    return parseStored(
+      await getJson(
+        `${backend.url}/rest/v1/zewar_metal_prices?select=metal,fils_per_gram,as_of,fetched_at,source`,
+        signal,
+        { apikey: backend.key },
+      ),
+    );
+  } catch {
+    return null;
+  }
 }

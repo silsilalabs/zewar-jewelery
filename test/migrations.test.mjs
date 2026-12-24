@@ -11,7 +11,7 @@ const BOB = "00000000-0000-4000-8000-00000000000b";
 const supabaseStandIns = `
   create role anon nologin;
   create role authenticated nologin;
-  create role service_role nologin;
+  create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as
@@ -606,5 +606,31 @@ test("only one link to Sifr can be live at a time", async () => {
       [ALICE, OTHER_HASH],
     ),
     /duplicate key|unique/,
+  );
+});
+
+test("anyone reads the stored metal prices, but only the server writes them", async () => {
+  const db = await database();
+  const add = `insert into public.zewar_metal_prices
+    values ('gold', 41000, now(), now(), 'gold-api.com')`;
+  for (const user of [null, ALICE]) {
+    await assert.rejects(as(db, user, add), /permission denied/);
+    await assert.rejects(
+      as(db, user, "select public.zewar_refresh_prices()"),
+      /permission denied/,
+    );
+  }
+  await asServer(db, add);
+  for (const user of [null, ALICE]) {
+    const { rows } = await as(
+      db,
+      user,
+      "select metal, fils_per_gram from public.zewar_metal_prices",
+    );
+    assert.deepEqual(rows, [{ metal: "gold", fils_per_gram: 41000 }]);
+  }
+  await assert.rejects(
+    asServer(db, add.replace("'gold'", "'copper'")),
+    /violates check/,
   );
 });
