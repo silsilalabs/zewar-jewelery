@@ -153,9 +153,29 @@ language sql stable security definer set search_path = '' as $$
   order by p.metal, p.fineness desc;
 $$;
 
+-- For Zewar's server: the investments and property a link shares, each with its entries, for
+-- src/sifrSummary.ts to value. It's one JSON answer because the API cuts long lists of rows
+-- short, and a holding missing from the summary looks sold to Sifr.
+create function public.zewar_link_investments(p_token_hash text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(
+    to_jsonb(h) || jsonb_build_object('entries', (
+      select coalesce(jsonb_agg(to_jsonb(e)), '[]'::jsonb)
+      from public.zewar_holding_entries e where e.holding_id = h.id
+    ))
+    order by h.created_at, h.id
+  ), '[]'::jsonb)
+  from public.zewar_holdings h
+  join public.zewar_links l on l.user_id = h.user_id
+  where l.token_hash = p_token_hash and l.revoked_at is null and h.include_in_sifr
+    and case when h.kind = 'property' then l.share_property else l.share_investments end;
+$$;
+
 revoke execute on function public.zewar_create_link_code(boolean, boolean, boolean) from public, anon;
 revoke execute on function public.zewar_set_link_sharing(uuid, boolean, boolean, boolean) from public, anon;
 revoke execute on function public.zewar_link_owner(text) from public, anon, authenticated;
+revoke execute on function public.zewar_link_investments(text) from public, anon, authenticated;
 grant execute on function public.zewar_create_link_code(boolean, boolean, boolean) to authenticated;
 grant execute on function public.zewar_set_link_sharing(uuid, boolean, boolean, boolean) to authenticated;
 grant execute on function public.zewar_link_owner(text) to service_role;
+grant execute on function public.zewar_link_investments(text) to service_role;

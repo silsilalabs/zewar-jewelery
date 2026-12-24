@@ -5,12 +5,6 @@ import type { Holding, HoldingKind } from "./holdings.ts";
 import { rowToHolding } from "./holdingRows.ts";
 import type { StoredHolding } from "./holdingRows.ts";
 
-export type Sharing = {
-  jewellery: boolean;
-  investments: boolean;
-  property: boolean;
-};
-
 /** One investment still held. Money is in AED fils. */
 export type SharedInvestment = {
   /** Stays the same for as long as the holding is in Zewar. */
@@ -24,14 +18,6 @@ export type SharedInvestment = {
   /** When the price was set or fetched. */
   priceAt: string | null;
 };
-
-/** The kinds of holding a link shares. */
-export function sharedKinds(sharing: Sharing): HoldingKind[] {
-  return [
-    ...(sharing.investments ? (["stock", "etf"] as const) : []),
-    ...(sharing.property ? (["property"] as const) : []),
-  ];
-}
 
 /**
  * The holdings still owned, with no ticker, broker, notes, dates of purchase, sales or

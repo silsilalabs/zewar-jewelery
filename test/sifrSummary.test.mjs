@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sharedInvestments, sharedKinds } from "../src/sifrSummary.ts";
+import { sharedInvestments } from "../src/sifrSummary.ts";
 
 const entry = (type, over = {}) => ({
   id: `${type}-1`,
@@ -34,16 +34,6 @@ const row = (over = {}) => ({
   updated_at: "2026-01-05T10:00:00Z",
   entries: [entry("buy")],
   ...over,
-});
-
-test("a link shares only the kinds that are on", () => {
-  const off = { jewellery: true, investments: false, property: false };
-  assert.deepEqual(sharedKinds(off), []);
-  assert.deepEqual(sharedKinds({ ...off, investments: true }), [
-    "stock",
-    "etf",
-  ]);
-  assert.deepEqual(sharedKinds({ ...off, property: true }), ["property"]);
 });
 
 test("a holding goes over as its name, value and cost in dirhams, and nothing else", () => {

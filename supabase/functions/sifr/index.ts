@@ -13,7 +13,8 @@
 // and property are listed by name, already valued in dirhams by the same code as Zewar's pages.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import type { StoredHolding } from "../../../src/holdingRows.ts";
-import { sharedInvestments, sharedKinds } from "../../../src/sifrSummary.ts";
+import { sharedInvestments } from "../../../src/sifrSummary.ts";
+import type { SharedInvestment } from "../../../src/sifrSummary.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -122,28 +123,17 @@ Deno.serve(async (req) => {
       p_token_hash: tokenHash,
     });
     if (error) return failure(error);
-    const shares = {
-      jewellery: owners[0].share_jewellery === true,
-      investments: owners[0].share_investments === true,
-      property: owners[0].share_property === true,
-    };
-    const kinds = sharedKinds(shares);
-    let investments: ReturnType<typeof sharedInvestments> = [];
-    if (kinds.length) {
-      const { data: rows, error: rowsError } = await supabase
-        .from("zewar_holdings")
-        .select("*, entries:zewar_holding_entries(*)")
-        .eq("user_id", owners[0].user_id)
-        .eq("include_in_sifr", true)
-        .in("kind", kinds)
-        .order("created_at");
-      if (rowsError) return failure(rowsError);
-      try {
-        investments = sharedInvestments(rows as StoredHolding[]);
-      } catch (e) {
-        console.error(e);
-        return json(500, { error: "Zewar couldn't do that just now." });
-      }
+    const { data: rows, error: rowsError } = await supabase.rpc(
+      "zewar_link_investments",
+      { p_token_hash: tokenHash },
+    );
+    if (rowsError) return failure(rowsError);
+    let investments: SharedInvestment[];
+    try {
+      investments = sharedInvestments(rows as StoredHolding[]);
+    } catch (e) {
+      console.error(e);
+      return json(500, { error: "Zewar couldn't do that just now." });
     }
     return json(200, {
       asOf: new Date().toISOString(),
@@ -156,7 +146,11 @@ Deno.serve(async (req) => {
         stonesFils: Number(row.stones_value),
         costFils: Number(row.price_paid),
       })),
-      shares,
+      shares: {
+        jewellery: owners[0].share_jewellery === true,
+        investments: owners[0].share_investments === true,
+        property: owners[0].share_property === true,
+      },
       investments,
     });
   }
