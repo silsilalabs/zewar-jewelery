@@ -232,7 +232,7 @@ export function lastKnownSpot(
  */
 export function mergeSpot(previous: Spot | null, next: Spot): Spot {
   if (!previous) return next;
-  const carried: Metal[] = [];
+  const carried: Metal[] = [...(next.carried ?? [])];
   const prices = { ...next.filsPerFineGram };
   for (const metal of Object.keys(previous.filsPerFineGram) as Metal[]) {
     const old = previous.filsPerFineGram[metal];
@@ -338,12 +338,28 @@ export async function fetchSpot(signal?: AbortSignal): Promise<Spot> {
   signal?.throwIfAborted();
   if (prices.gold !== undefined) {
     const now = new Date().toISOString();
-    return {
+    const spot: Spot = {
       filsPerFineGram: prices,
       asOf: goldAsOf ?? now,
       fetchedAt: now,
       source: "gold-api.com",
       stale: false,
+    };
+    // xaus.com's gold was old, but a metal only it had still beats no price.
+    const kept = METALS.filter(
+      (metal) =>
+        prices[metal] === undefined &&
+        first?.filsPerFineGram[metal] !== undefined,
+    );
+    if (!first || !kept.length) return spot;
+    for (const metal of kept) prices[metal] = first.filsPerFineGram[metal];
+    const daily = kept.filter((metal) => first.dailyClose?.includes(metal));
+    const old = kept.filter((metal) => !daily.includes(metal));
+    return {
+      ...spot,
+      source: `${spot.source} and ${first.source}`,
+      ...(daily.length ? { dailyClose: daily } : {}),
+      ...(old.length ? { carried: old } : {}),
     };
   }
   if (!first) throw new Error("No live gold price could be reached.");

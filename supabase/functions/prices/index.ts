@@ -49,13 +49,15 @@ Deno.serve(async (req) => {
   }
 
   // Only metals priced this time are written, so the others keep their last known price.
-  const rows = Object.entries(spot.filsPerFineGram).map(([metal, fils]) => ({
-    metal,
-    fils_per_gram: fils,
-    as_of: spot.asOf,
-    fetched_at: spot.fetchedAt,
-    source: spot.source,
-  }));
+  const rows = Object.entries(spot.filsPerFineGram)
+    .filter(([metal]) => !spot.carried?.some((old) => old === metal))
+    .map(([metal, fils]) => ({
+      metal,
+      fils_per_gram: fils,
+      as_of: spot.asOf,
+      fetched_at: spot.fetchedAt,
+      source: spot.source,
+    }));
   const { error } = await supabase.from("zewar_metal_prices").upsert(rows);
   if (error) {
     console.error(error);

@@ -211,6 +211,29 @@ test("a price xaus.com marks old is replaced, or kept when there's nothing newer
   assert.equal(old.stale, true);
 });
 
+test("metals only xaus.com has are kept when its old gold price is replaced", async (t) => {
+  sources(t, {
+    xaus: (url) =>
+      Response.json(
+        url.pathname.endsWith("/spot")
+          ? { ...xausSpot, stale: true }
+          : xausChart,
+      ),
+    goldApi: ["XAU"],
+  });
+  const spot = await fetchSpot();
+  assert.deepEqual(spot.filsPerFineGram, {
+    gold: 41326,
+    silver: 354,
+    platinum: 11807,
+    palladium: 11807,
+  });
+  assert.equal(spot.stale, false);
+  assert.equal(spot.source, "gold-api.com and xaus.com");
+  assert.deepEqual(spot.dailyClose, ["platinum", "palladium"]);
+  assert.deepEqual(spot.carried, ["silver"]);
+});
+
 test("with every source down there is no live price", async (t) => {
   sources(t, { xaus: down });
   await assert.rejects(fetchSpot(), /No live gold price/);
