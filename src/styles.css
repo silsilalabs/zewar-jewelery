@@ -174,13 +174,18 @@ body {
 }
 .photo-empty {
   display: block;
-  background:
-    radial-gradient(
-      circle at 35% 35%,
-      color-mix(in srgb, var(--sl-primary) 45%, transparent),
-      transparent 60%
-    ),
-    var(--sl-secondary);
+  background: var(--sl-secondary);
+}
+.icon-tile {
+  display: grid;
+  place-items: center;
+  background: var(--sl-secondary);
+  color: var(--sl-primary);
+}
+.piece-icon {
+  display: block;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
 }
 .piece-main {
   display: grid;
@@ -241,6 +246,77 @@ body {
 }
 .piece-form {
   gap: var(--sl-space-5);
+}
+
+/* Choosing a piece's icon: tiles that are radio buttons. */
+.icon-picker {
+  display: grid;
+  gap: var(--sl-space-4);
+}
+.icon-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.icon-group legend {
+  margin-block-end: var(--sl-space-2);
+  padding: 0;
+  font-size: var(--sl-type-label-size);
+  font-weight: var(--sl-font-weight-semibold);
+}
+.icon-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--sl-space-2);
+}
+.icon-option {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--sl-space-1);
+  padding: var(--sl-space-2);
+  border: 1px solid var(--sl-line);
+  border-radius: var(--sl-radius-control);
+  font-size: var(--sl-type-caption-size);
+  line-height: var(--sl-type-caption-line);
+  text-align: center;
+  cursor: pointer;
+}
+.icon-option input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.icon-option .piece-icon {
+  color: var(--sl-primary);
+}
+.icon-option:hover {
+  border-color: var(--sl-primary);
+}
+.icon-option:has(:checked) {
+  border-color: var(--sl-primary);
+  box-shadow: inset 0 0 0 1px var(--sl-primary);
+  background: var(--sl-secondary);
+  color: var(--sl-on-secondary);
+  font-weight: var(--sl-font-weight-semibold);
+}
+.icon-option:has(:focus-visible) {
+  outline: 2px solid var(--sl-focus-ring);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .icon-option:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+}
+.icon-picker-more {
+  justify-self: start;
 }
 .plain-list {
   margin: 0;

@@ -17,7 +17,7 @@ import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { Kind, PieceSort } from "../pieces.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
-import { Gain, Money, PageHeader, Photo, PieceCard } from "../ui.tsx";
+import { Gain, Money, PageHeader, PieceCard, PieceThumb } from "../ui.tsx";
 
 const KINDS: Record<Kind, string> = {
   all: "Everything",
@@ -142,13 +142,7 @@ export function PiecesPage({
               <li key={piece.id}>
                 <a className="piece-link" href={`#/pieces/${piece.id}`}>
                   <PieceCard>
-                    <Photo
-                      store={pieces.store}
-                      id={piece.photoIds[0]}
-                      alt=""
-                      className="thumb"
-                      radius="control"
-                    />
+                    <PieceThumb store={pieces.store} piece={piece} />
                     <span className="piece-main">
                       <Text as="span" weight="semibold" truncate>
                         {piece.name}
