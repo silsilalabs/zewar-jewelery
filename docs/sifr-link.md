@@ -124,4 +124,4 @@ Sifr:
 - [ ] `qadr_zewar_links`
 - [ ] Connect Zewar in settings: code entry, the `zewar-link` edge function, disconnect
 - [ ] The optional move into Zewar
-- [ ] Stocks, ETFs and property by name, which can collapse into one Investments line
+- [ ] Stocks and ETFs by name, which can collapse into one Investments line, and each property on its own line
