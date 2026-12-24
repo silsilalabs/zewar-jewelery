@@ -216,3 +216,19 @@ test("saving a holding in memory leaves its entries alone", async () => {
   assert.equal(back.name, "Renamed");
   assert.equal(back.entries.length, h.entries.length - 1);
 });
+
+test("free shares count as bought and sold, though nothing was paid", () => {
+  const free = entry("buy", "2024-01-01", 10, 0);
+  const held = valueHolding(holding([free], 5));
+  assert.equal(held.bought, 0);
+  assert.equal(held.hasBought, true);
+  assert.equal(held.hasSold, false);
+  assert.ok(held.gain > 0);
+  const sold = valueHolding(
+    holding([free, entry("sell", "2024-02-01", 10, 5)], null),
+  );
+  assert.equal(sold.soldCost, 0);
+  assert.equal(sold.hasSold, true);
+  assert.ok(sold.profit > 0);
+  assert.equal(valueHolding(holding([], 5)).hasBought, false);
+});

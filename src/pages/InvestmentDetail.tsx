@@ -314,7 +314,7 @@ function Value({
               <Stat label="Units" value={formatUnits(v.units)} />
             </>
           )}
-          {v.soldCost > 0 && (
+          {v.hasSold && (
             <Stat
               label="From sales"
               value={<Gain fils={v.realized} ratio={null} />}
@@ -323,7 +323,7 @@ function Value({
           {v.income > 0 && (
             <Stat label="Dividends" value={<Money fils={v.income} />} />
           )}
-          {held && v.profit !== null && (v.soldCost > 0 || v.income > 0) && (
+          {held && v.profit !== null && (v.hasSold || v.income > 0) && (
             <Stat
               label="Total profit"
               value={<Gain fils={v.profit} ratio={v.profitRatio} />}

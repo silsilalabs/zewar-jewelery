@@ -122,6 +122,9 @@ export type Position = {
   units: number;
   /** Fils paid for the units still held, at their average cost. */
   cost: number;
+  /** Whether anything was ever bought or sold. Shares can be free, so the amounts can't say. */
+  hasBought: boolean;
+  hasSold: boolean;
   /** Fils paid for everything ever bought. */
   bought: number;
   /** Fils received for sales, after fees, and what those units had cost. */
@@ -138,6 +141,8 @@ export function positionOf(entries: readonly Entry[]): Position {
   const p: Position = {
     units: 0,
     cost: 0,
+    hasBought: false,
+    hasSold: false,
     bought: 0,
     proceeds: 0,
     soldCost: 0,
@@ -152,11 +157,13 @@ export function positionOf(entries: readonly Entry[]): Position {
     }
     const units = entry.units ?? 0;
     if (entry.type === "buy") {
+      p.hasBought = true;
       p.units += units;
       p.cost += amount;
       p.bought += amount;
       continue;
     }
+    p.hasSold = true;
     if (units > p.units) p.oversold ??= entry.date;
     const part =
       units >= p.units ? p.cost : Math.round(p.cost * (units / p.units));

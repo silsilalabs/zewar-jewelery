@@ -51,7 +51,7 @@ export function InvestmentsPage({
   }));
   // One with nothing recorded yet is shown with the ones held, so it isn't lost.
   const isSold = (v: (typeof valued)[number]["v"]) =>
-    v.units === 0 && v.bought > 0;
+    v.units === 0 && v.hasBought;
   const shown = valued
     .filter(
       ({ holding, v }) =>
@@ -143,7 +143,7 @@ export function InvestmentsPage({
                       <span className="piece-value">
                         {show === "sold" ? (
                           <Gain fils={v.profit ?? 0} ratio={v.profitRatio} />
-                        ) : v.bought === 0 ? (
+                        ) : !v.hasBought ? (
                           <Text as="span" variant="caption" tone="muted">
                             Nothing bought yet
                           </Text>

@@ -5,8 +5,9 @@
 //   POST { "action": "refresh" } -> { "updated": 3, "missing": ["TICKER"], "waiting": 0 }
 //     with "problem": "key" | "limit" | "down" when Twelve Data refused or didn't answer.
 //
-// A refresh asks about 8 holdings at most, the free plan's limit for a minute, and none
-// that were asked about in the last 15 minutes. "waiting" is how many are left for later.
+// A person's refreshes together ask about 8 holdings a minute at most, the free plan's
+// limit, and none that were asked about in the last 15 minutes. "waiting" is how many are
+// left for later.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { rowToHolding } from "../../../src/holdingRows.ts";
 import {
@@ -42,6 +43,17 @@ function json(status: number, body: unknown): Response {
   });
 }
 
+/** How many of the `wanted` requests this person may make now. */
+async function take(userId: string, wanted: number): Promise<number> {
+  const { data, error } = await supabase.rpc("zewar_take_price_requests", {
+    person: userId,
+    wanted,
+    per_minute: PER_MINUTE,
+  });
+  if (error) throw error;
+  return data;
+}
+
 async function connect(userId: string, key: unknown): Promise<Response> {
   if (typeof key !== "string" || !/^[\x21-\x7e]{8,200}$/.test(key))
     return json(400, { error: "That doesn't look like a Twelve Data key." });
@@ -61,6 +73,8 @@ async function connect(userId: string, key: unknown): Promise<Response> {
     .from("zewar_price_keys")
     .upsert({ user_id: userId, twelve_data_key: key });
   if (error) throw error;
+  // Checking the key was a request too.
+  await take(userId, 1);
   return json(200, { connected: true });
 }
 
@@ -91,7 +105,7 @@ async function refresh(userId: string): Promise<Response> {
       );
     })
     .sort((a, b) => checked(a) - checked(b));
-  const now = due.slice(0, PER_MINUTE);
+  const now = due.length ? due.slice(0, await take(userId, due.length)) : [];
   const mark = async (ids: string[], at: string | null) => {
     const { error: failed } = await supabase
       .from("zewar_holdings")

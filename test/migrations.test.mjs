@@ -716,7 +716,7 @@ test("the database refuses entries that make no sense", async () => {
 test("a price key can be seen to exist and removed, but never read", async () => {
   const db = await database();
   await db.query(
-    "insert into public.zewar_price_keys values ($1, 'made-up-key')",
+    "insert into public.zewar_price_keys (user_id, twelve_data_key) values ($1, 'made-up-key')",
     [ALICE],
   );
   const mine = "select user_id from public.zewar_price_keys";
@@ -726,7 +726,7 @@ test("a price key can be seen to exist and removed, but never read", async () =>
     "select twelve_data_key from public.zewar_price_keys",
     "select * from public.zewar_price_keys",
     "update public.zewar_price_keys set twelve_data_key = 'another-key'",
-    `insert into public.zewar_price_keys values ('${ALICE}', 'another-key')`,
+    `insert into public.zewar_price_keys (user_id, twelve_data_key) values ('${ALICE}', 'another-key')`,
   ])
     await assert.rejects(as(db, ALICE, sql), /permission denied/, sql);
   const remove = `delete from public.zewar_price_keys where user_id = '${ALICE}'`;
@@ -753,4 +753,31 @@ test("changing a ticker lets its price be asked for again", async () => {
     ).rows[0].price_checked_at;
   assert.ok(await after("name = 'Renamed'"));
   assert.equal(await after("ticker = 'BBB'"), null);
+});
+
+test("everyone's price requests are limited for each minute, on their own", async () => {
+  const db = await database();
+  await db.query(
+    "insert into public.zewar_price_keys (user_id, twelve_data_key) values ($1, 'made-up-key'), ($2, 'made-up-key')",
+    [ALICE, BOB],
+  );
+  const sql = (person, wanted) =>
+    `select public.zewar_take_price_requests('${person}', ${wanted}, 8) as taken`;
+  const take = async (person, wanted) =>
+    (await db.query(sql(person, wanted))).rows[0].taken;
+  assert.equal(await take(ALICE, 5), 5);
+  assert.equal(await take(ALICE, 5), 3);
+  assert.equal(await take(ALICE, 5), 0);
+  assert.equal(await take(BOB, 20), 8);
+  await db.query(
+    "update public.zewar_price_keys set requested_at = now() - interval '61 seconds' where user_id = $1",
+    [ALICE],
+  );
+  assert.equal(await take(ALICE, 20), 8);
+  // Someone without a key has none to take.
+  await db.query("delete from public.zewar_price_keys where user_id = $1", [
+    BOB,
+  ]);
+  assert.equal(await take(BOB, 1), 0);
+  await assert.rejects(as(db, ALICE, sql(ALICE, 1)), /permission denied/);
 });
