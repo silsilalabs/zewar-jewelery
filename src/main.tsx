@@ -10,22 +10,31 @@ import {
   useSession,
 } from "./Account.tsx";
 import { DEMO_WHO, Shell, whoFor } from "./Shell.tsx";
+import { demoHoldings } from "./demo.ts";
 import { createDemoStore } from "./demoStore.ts";
+import { createMemoryHoldings } from "./holdingStore.ts";
+import type { HoldingStore } from "./holdingStore.ts";
 import type { PieceStore } from "./store.ts";
 import { product } from "./product.ts";
 import { hrefFor, oppositeTheme, routeFrom, themeFrom } from "./settings.ts";
 import type { Route } from "./settings.ts";
 import { useAccountStore } from "./useAccountStore.ts";
+import { useHoldings } from "./useHoldings.ts";
 import { usePieces } from "./usePieces.ts";
+import { useStockPrices } from "./useStockPrices.ts";
 import { useRates } from "./useRates.ts";
 import { DataPanel } from "./pages/DataPanel.tsx";
 import { MovePanel } from "./pages/MovePanel.tsx";
 import { ConnectedApps } from "./pages/ConnectedApps.tsx";
+import { InvestmentDetail } from "./pages/InvestmentDetail.tsx";
+import { InvestmentForm } from "./pages/InvestmentForm.tsx";
+import { InvestmentsPage } from "./pages/Investments.tsx";
 import { PieceDetail } from "./pages/PieceDetail.tsx";
 import { PieceForm } from "./pages/PieceForm.tsx";
 import { PiecesPage } from "./pages/Pieces.tsx";
 import { PortfolioPage } from "./pages/Portfolio.tsx";
 import { RatesPage } from "./pages/RatesPage.tsx";
+import { StockPricesPanel } from "./pages/StockPricesPanel.tsx";
 import { SettingsPage } from "./pages/SettingsPage.tsx";
 import { ZakatPage } from "./pages/ZakatPage.tsx";
 import "../brand/theme.css";
@@ -33,6 +42,15 @@ import "./styles.css";
 
 // The demo lasts for this tab: a reload starts the sample collection afresh.
 const DEMO_KEY = `${product.storagePrefix}-demo`;
+
+type DemoStores = { pieces: PieceStore; holdings: HoldingStore };
+
+function createDemo(): DemoStores {
+  return {
+    pieces: createDemoStore(),
+    holdings: createMemoryHoldings(demoHoldings(new Date())),
+  };
+}
 
 function demoWasOn(): boolean {
   try {
@@ -66,6 +84,10 @@ const titles: Record<Route["name"], string> = {
   new: "Add a piece",
   piece: "Piece",
   edit: "Edit piece",
+  investments: "Investments",
+  newInvestment: "Add an investment",
+  investment: "Investment",
+  editInvestment: "Edit investment",
   rates: "Rates",
   zakat: "Zakat",
   account: "Account",
@@ -77,15 +99,24 @@ function App() {
   const previousRoute = useRef(hrefFor(route));
   const auth = useSession();
   const choice = useAccountStore(auth.session);
-  const [demoStore, setDemoStore] = useState<PieceStore | null>(() =>
-    demoWasOn() ? createDemoStore() : null,
+  const [demoStore, setDemoStore] = useState<DemoStores | null>(() =>
+    demoWasOn() ? createDemo() : null,
   );
   // A real session always wins over the demo.
   const demo = auth.session ? null : demoStore;
   const rates = useRates(demo !== null);
   const pieces = usePieces(
-    demo ?? choice.store,
+    demo?.pieces ?? choice.store,
     demo ? "device" : choice.where,
+  );
+  const holdings = useHoldings(
+    demo?.holdings ?? choice.holdings,
+    demo ? "device" : choice.where,
+  );
+  const stockPrices = useStockPrices(
+    auth.session,
+    holdings.holdings,
+    holdings.reload,
   );
   const [theme, setTheme] = useState(() =>
     themeFrom(
@@ -125,7 +156,7 @@ function App() {
     }
   }, [auth.session, demoStore]);
   function startDemo() {
-    setDemoStore(createDemoStore());
+    setDemoStore(createDemo());
     rememberDemo(true);
     location.hash = hrefFor({ name: "portfolio" });
   }
@@ -142,7 +173,7 @@ function App() {
     const reason =
       route.name === "landing" || route.name === "account"
         ? undefined
-        : `Sign in to see your collection. ${product.name} keeps your pieces in your account.`;
+        : `Sign in to see your collection. ${product.name} keeps your records in your account.`;
     content = (
       <AuthScreen
         {...auth}
@@ -167,6 +198,22 @@ function App() {
         break;
       case "piece":
         page = <PieceDetail id={route.id} pieces={pieces} rates={rates} />;
+        break;
+      case "investments":
+        page = <InvestmentsPage holdings={holdings} prices={stockPrices} />;
+        break;
+      case "newInvestment":
+        page = <InvestmentForm key="new" id={null} holdings={holdings} />;
+        break;
+      case "editInvestment":
+        page = (
+          <InvestmentForm key={route.id} id={route.id} holdings={holdings} />
+        );
+        break;
+      case "investment":
+        page = (
+          <InvestmentDetail key={route.id} id={route.id} holdings={holdings} />
+        );
         break;
       case "rates":
         page = <RatesPage rates={rates} />;
@@ -199,12 +246,17 @@ function App() {
       case "settings":
         page = (
           <SettingsPage theme={theme} onTheme={setTheme}>
-            {(demo ?? choice.store) && <DataPanel pieces={pieces} />}
+            {session && <StockPricesPanel prices={stockPrices} />}
+            {(demo ?? choice.store) && (
+              <DataPanel pieces={pieces} holdings={holdings} />
+            )}
           </SettingsPage>
         );
         break;
       default:
-        page = <PortfolioPage pieces={pieces} rates={rates} />;
+        page = (
+          <PortfolioPage pieces={pieces} rates={rates} holdings={holdings} />
+        );
     }
 
     content = (
@@ -227,7 +279,7 @@ function App() {
                   </Button>
                 }
               >
-                You're exploring sample pieces. Changes last until you leave.
+                You're exploring sample records. Changes last until you leave.
               </Banner>
             )
           }

@@ -634,3 +634,117 @@ test("anyone reads the stored metal prices, but only the server writes them", as
     /violates check/,
   );
 });
+
+test("investments and their entries stay with their owner", async () => {
+  const db = await database();
+  const addHolding = `insert into public.zewar_holdings (kind, name, currency, rate_e6)
+    values ('stock', 'Test', 'AED', 1000000) returning id`;
+  const addEntry = `insert into public.zewar_holding_entries
+    (holding_id, type, entry_date, units_e8, price_e6, rate_e6)
+    values ($1, 'buy', '2026-01-01', 100000000, 5000000, 1000000) returning id`;
+  const { id } = (await as(db, ALICE, addHolding)).rows[0];
+  await as(db, ALICE, addEntry, [id]);
+
+  for (const table of ["zewar_holdings", "zewar_holding_entries"]) {
+    const all = `select * from public.${table}`;
+    assert.equal((await as(db, ALICE, all)).rows.length, 1);
+    assert.equal((await as(db, BOB, all)).rows.length, 0);
+    assert.equal(
+      (await as(db, BOB, `delete from public.${table}`)).affectedRows,
+      0,
+    );
+    await assert.rejects(as(db, null, all), /permission denied/);
+  }
+  // Bob knows the id, but an entry must belong to the holding's own owner.
+  await assert.rejects(as(db, BOB, addEntry, [id]), /foreign key/);
+
+  await as(db, ALICE, "delete from public.zewar_holdings where id = $1", [id]);
+  assert.equal(
+    (await as(db, ALICE, "select * from public.zewar_holding_entries")).rows
+      .length,
+    0,
+  );
+});
+
+test("the database refuses entries that make no sense", async () => {
+  const db = await database();
+  const { id } = (
+    await as(
+      db,
+      ALICE,
+      `insert into public.zewar_holdings (kind, name, currency, rate_e6)
+        values ('etf', 'Test', 'USD', 3672500) returning id`,
+    )
+  ).rows[0];
+  const add = (type, units, price, amount) =>
+    as(
+      db,
+      ALICE,
+      `insert into public.zewar_holding_entries
+        (holding_id, type, entry_date, units_e8, price_e6, amount_e6, rate_e6)
+        values ($1, $2, '2026-01-01', $3, $4, $5, 3672500)`,
+      [id, type, units, price, amount],
+    );
+  await add("buy", 1, 0, null);
+  await add("dividend", null, null, 5);
+  for (const bad of [
+    ["buy", 0, 1, null],
+    ["buy", 1, null, null],
+    ["buy", 1, -1, null],
+    ["sell", 1, 1, 1],
+    ["dividend", null, null, null],
+    ["dividend", 1, 1, 1],
+    ["split", 1, 1, null],
+  ])
+    await assert.rejects(add(...bad), /violates/, bad.join());
+  await assert.rejects(
+    as(
+      db,
+      ALICE,
+      "update public.zewar_holdings set price_e6 = 1, price_at = null",
+    ),
+    /price_dated/,
+  );
+});
+
+test("a price key can be seen to exist and removed, but never read", async () => {
+  const db = await database();
+  await db.query(
+    "insert into public.zewar_price_keys values ($1, 'made-up-key')",
+    [ALICE],
+  );
+  const mine = "select user_id from public.zewar_price_keys";
+  assert.equal((await as(db, ALICE, mine)).rows.length, 1);
+  assert.equal((await as(db, BOB, mine)).rows.length, 0);
+  for (const sql of [
+    "select twelve_data_key from public.zewar_price_keys",
+    "select * from public.zewar_price_keys",
+    "update public.zewar_price_keys set twelve_data_key = 'another-key'",
+    `insert into public.zewar_price_keys values ('${ALICE}', 'another-key')`,
+  ])
+    await assert.rejects(as(db, ALICE, sql), /permission denied/, sql);
+  const remove = `delete from public.zewar_price_keys where user_id = '${ALICE}'`;
+  assert.equal((await as(db, BOB, remove)).affectedRows, 0);
+  assert.equal((await as(db, ALICE, remove)).affectedRows, 1);
+});
+
+test("changing a ticker lets its price be asked for again", async () => {
+  const db = await database();
+  await as(
+    db,
+    ALICE,
+    `insert into public.zewar_holdings (kind, name, ticker, market, currency, rate_e6)
+      values ('stock', 'Test', 'AAA', 'us', 'USD', 3672500)`,
+  );
+  await db.exec("update public.zewar_holdings set price_checked_at = now()");
+  const after = async (set) =>
+    (
+      await as(
+        db,
+        ALICE,
+        `update public.zewar_holdings set ${set} returning price_checked_at`,
+      )
+    ).rows[0].price_checked_at;
+  assert.ok(await after("name = 'Renamed'"));
+  assert.equal(await after("ticker = 'BBB'"), null);
+});

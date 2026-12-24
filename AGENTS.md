@@ -5,6 +5,7 @@
 - Extend library components by wrapping them (for example `PieceCard` in `src/ui.tsx` wrapping `Card`) or using named slots rather than copying library source.
 - A `Panel` (`.panel`) has no padding. Its children are `PanelHeading`, `PanelBody`, `PanelInset`, `PanelBleed`, or `PanelFooter`.
 - Money is whole fils and weight whole milligrams. Purity is fineness in parts per thousand. Keep valuation in `src/metals.ts` as pure, tested functions, and keep its purities in step with `zewar_is_purity` in the pieces migration.
+- Investments (`src/holdings.ts`) are whole numbers too: units in hundred-millionths, prices, amounts, fees and exchange rates in millionths. Zewar only records them: no broker links, trading or advice.
 - No personal data in code, tests, fixtures, screenshots or docs. Use made-up pieces and prices.
 - Supabase is the standard backend (`docs/backend.md`). Every table needs row level security with owner policies, kept as migrations in `supabase/migrations/`. Only the publishable key goes in `VITE_` variables.
 - `npm ci` then `npm run check` before opening a PR. Check new UI at phone and desktop widths, in both themes, with the keyboard.

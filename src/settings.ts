@@ -6,6 +6,10 @@ export type Route =
   | { name: "new" }
   | { name: "piece"; id: string }
   | { name: "edit"; id: string }
+  | { name: "investments" }
+  | { name: "newInvestment" }
+  | { name: "investment"; id: string }
+  | { name: "editInvestment"; id: string }
   | { name: "rates" }
   | { name: "zakat" }
   | { name: "account" }
@@ -23,6 +27,8 @@ export function routeFrom(hash: string): Route {
   if (path === "/app") return { name: "portfolio" };
   if (path === "/pieces") return { name: "pieces" };
   if (path === "/pieces/new") return { name: "new" };
+  if (path === "/investments") return { name: "investments" };
+  if (path === "/investments/new") return { name: "newInvestment" };
   if (path === "/rates") return { name: "rates" };
   if (path === "/zakat") return { name: "zakat" };
   if (path === "/account") return { name: "account" };
@@ -32,6 +38,13 @@ export function routeFrom(hash: string): Route {
     return piece[2]
       ? { name: "edit", id: piece[1] }
       : { name: "piece", id: piece[1] };
+  }
+  const investment = /^\/investments\/([^/]+)(\/edit)?$/.exec(path);
+  if (investment && idPattern.test(investment[1])) {
+    return {
+      name: investment[2] ? "editInvestment" : "investment",
+      id: investment[1],
+    };
   }
   return { name: "landing" };
 }
@@ -50,6 +63,14 @@ export function hrefFor(route: Route): string {
       return `#/pieces/${route.id}`;
     case "edit":
       return `#/pieces/${route.id}/edit`;
+    case "investments":
+      return "#/investments";
+    case "newInvestment":
+      return "#/investments/new";
+    case "investment":
+      return `#/investments/${route.id}`;
+    case "editInvestment":
+      return `#/investments/${route.id}/edit`;
     case "rates":
       return "#/rates";
     case "zakat":

@@ -14,6 +14,7 @@ import {
 } from "@silsilalabs/ui";
 import type { NavItem as LibraryNavItem } from "@silsilalabs/ui";
 import {
+  ChartNoAxesCombined,
   Gem,
   HandCoins,
   LayoutDashboard,
@@ -50,22 +51,27 @@ const COLLECTION: NavItem[] = [
     icon: Gem,
     matches: ["pieces", "piece", "new", "edit"],
   },
+  {
+    route: { name: "investments" },
+    label: "Investments",
+    icon: ChartNoAxesCombined,
+    matches: ["investments", "newInvestment", "investment", "editInvestment"],
+  },
 ];
 
-const TOOLS: NavItem[] = [
-  {
-    route: { name: "zakat" },
-    label: "Zakat",
-    icon: HandCoins,
-    matches: ["zakat"],
-  },
-  {
-    route: { name: "rates" },
-    label: "Rates",
-    icon: TrendingUp,
-    matches: ["rates"],
-  },
-];
+const ZAKAT: NavItem = {
+  route: { name: "zakat" },
+  label: "Zakat",
+  icon: HandCoins,
+  matches: ["zakat"],
+};
+const RATES: NavItem = {
+  route: { name: "rates" },
+  label: "Rates",
+  icon: TrendingUp,
+  matches: ["rates"],
+};
+const TOOLS: NavItem[] = [ZAKAT, RATES];
 
 const NAV_GROUPS = [
   { label: "Collection", items: COLLECTION },
@@ -211,10 +217,11 @@ function Profile({
   );
 }
 
-const MOBILE_TABS: NavItem[] = [...COLLECTION, ...TOOLS];
-const MORE_ROUTES: Route["name"][] = ["account", "settings"];
+// A phone's bar has room for five, so Rates sits in the More sheet there.
+const MOBILE_TABS: NavItem[] = [...COLLECTION, ZAKAT];
+const MORE_ROUTES: Route["name"][] = ["rates", "account", "settings"];
 
-/** The phone's More sheet: account, settings, theme and signing out. */
+/** The phone's More sheet: rates, account, settings, theme and signing out. */
 function MoreSheet({
   open,
   onOpenChange,
@@ -241,6 +248,15 @@ function MoreSheet({
       size="sm"
     >
       <Stack gap="2">
+        <ButtonLink
+          variant="ghost"
+          className="sheet-row"
+          href={hrefFor(RATES.route)}
+          onClick={close}
+          leadingIcon={RATES.icon}
+        >
+          {RATES.label}
+        </ButtonLink>
         <ButtonLink
           variant="ghost"
           className="sheet-row"
@@ -328,7 +344,7 @@ export function Shell({
             label: "More",
             icon: Menu,
             // The library marks an item as either the current page or an opener, so on
-            // Account and Settings a closed More shows as current.
+            // Rates, Account and Settings a closed More shows as current.
             ...(moreHere && !moreOpen
               ? { active: true }
               : { expanded: moreOpen }),

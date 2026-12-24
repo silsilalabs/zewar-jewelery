@@ -118,6 +118,10 @@ body {
 .stats > .sl-stat--hero {
   grid-column: 1 / -1;
 }
+/* A gain shown as a stat's own value, rather than under one. */
+.sl-stat__value .delta {
+  font-size: var(--sl-type-label-size);
+}
 .purity-row {
   padding-inline-start: var(--sl-space-4);
 }
@@ -199,6 +203,18 @@ body {
   .piece-value {
     grid-column: 2;
     justify-items: start;
+  }
+}
+
+.holding-card {
+  grid-template-columns: 1fr auto;
+}
+@media (max-width: 30rem) {
+  .holding-card {
+    grid-template-columns: 1fr;
+  }
+  .holding-card .piece-value {
+    grid-column: 1;
   }
 }
 
