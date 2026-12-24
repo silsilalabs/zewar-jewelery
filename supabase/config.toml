@@ -1,6 +1,11 @@
-# `supabase functions deploy` reads these per-function settings.
 project_id = "zewar"
 
+# For the local test database only; the live project's sign-in settings are in its dashboard.
+# New accounts confirm their email first, as on the live project.
+[auth.email]
+enable_confirmations = true
+
+# `supabase functions deploy` reads these per-function settings.
 # Called only by Sifr's server; it checks a one-time code or the link token itself.
 [functions.sifr]
 verify_jwt = false

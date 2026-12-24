@@ -8,7 +8,6 @@ import {
   Heading,
   Icon,
   Inline,
-  LoginForm,
   Panel,
   PanelBody,
   PanelFooter,
@@ -17,72 +16,91 @@ import {
   Text,
   Logo,
 } from "@silsilalabs/ui";
-import type { LoginSubmission } from "@silsilalabs/ui";
-import {
-  authCallbackError,
-  authRedirectFrom,
-  googleSignInEnabled,
-  withoutAuthParams,
-} from "./backend.ts";
-import { getSupabase, supabaseConfig } from "./supabase.ts";
+import { authCallbackError, withoutAuthParams } from "./backend.ts";
+import { getSupabase } from "./supabase.ts";
 import { product } from "./product.ts";
 import { ArrowRight, ChartLine, Gem, HandCoins, LogOut } from "lucide-react";
-import googleMark from "./assets/google.svg";
 import type { Theme } from "./settings.ts";
 import { ThemeButton } from "./Shell.tsx";
+import { NewPasswordForm, SignInForm } from "./SignIn.tsx";
 import { PageHeader } from "./ui.tsx";
-
-type Status =
-  | { kind: "idle" }
-  | { kind: "sending" }
-  | { kind: "google" }
-  | { kind: "sent"; email: string }
-  | { kind: "error"; message: string };
 
 export type AuthState = {
   /** undefined while loading, null when signed out. */
   session: Session | null | undefined;
-  /** Why a magic-link callback failed, if it did. */
+  /** Why returning from an emailed link or Google failed, if it did. */
   callbackError: string | null;
+  /** True after a password reset link signed the person in, until they choose a password. */
+  choosingPassword: boolean;
 };
 
-/** Tracks the signed-in session and any error from a magic-link callback. */
+// Kept for this tab, so reloading before choosing a password asks again.
+const CHOOSING_KEY = "zewar.choosing-password";
+
+function wasChoosingPassword(): boolean {
+  try {
+    return sessionStorage.getItem(CHOOSING_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberChoosing(choosing: boolean) {
+  try {
+    if (choosing) sessionStorage.setItem(CHOOSING_KEY, "1");
+    else sessionStorage.removeItem(CHOOSING_KEY);
+  } catch {
+    // Without storage, a reload skips the question and the old password stays.
+  }
+}
+
+/** Tracks the signed-in session and any error from returning by an emailed link or Google. */
 export function useSession(): AuthState {
   const [state, setState] = useState<AuthState>(() => ({
     session: getSupabase() ? undefined : null,
     // Read before the URL is cleaned below.
     callbackError: authCallbackError(location.href),
+    choosingPassword: false,
   }));
   useEffect(() => {
     const pending = getSupabase();
     if (!pending) return;
     let active = true;
     let unsubscribe = () => {};
+    // Links and Google come back with a code. Without a session it can't be used here.
+    const hadCode = new URL(location.href).searchParams.has("code");
     pending.then(async (supabase) => {
+      if (!active) return;
+      // Listening starts before initialize(), which is what announces a reset link.
+      const listener = supabase.auth.onAuthStateChange((event, next) => {
+        // The code below reports the first session, along with any error.
+        if (event === "INITIAL_SESSION") return;
+        // Other open tabs hear about a reset link too; only the one it opened should ask.
+        if (event === "PASSWORD_RECOVERY" && hadCode) rememberChoosing(true);
+        if (event === "USER_UPDATED" || !next) rememberChoosing(false);
+        setState((previous) => ({
+          session: next,
+          callbackError: next ? null : previous.callbackError,
+          choosingPassword: wasChoosingPassword(),
+        }));
+      });
+      unsubscribe = () => listener.data.subscription.unsubscribe();
       // initialize() reports a failed code exchange, e.g. a link opened in another browser.
       const { error } = await supabase.auth.initialize();
-      // A code with no resulting session means the link was opened where it wasn't requested.
-      const hadCode = new URL(location.href).searchParams.has("code");
       const { data } = await supabase.auth.getSession();
       const cleaned = withoutAuthParams(location.href);
       if (cleaned) history.replaceState(history.state, "", cleaned);
       if (!active) return;
       setState((previous) => ({
         session: data.session,
+        choosingPassword: data.session !== null && wasChoosingPassword(),
         callbackError: data.session
           ? null
           : (previous.callbackError ??
             (error || hadCode
-              ? "That sign-in didn't complete. Try again in this browser."
+              ? "That link didn't sign you in here. Sign in with your password, or ask for a new link in this browser."
               : null)),
       }));
-      const listener = supabase.auth.onAuthStateChange((_event, next) => {
-        setState((previous) => ({
-          session: next,
-          callbackError: next ? null : previous.callbackError,
-        }));
-      });
-      unsubscribe = () => listener.data.subscription.unsubscribe();
     });
     return () => {
       active = false;
@@ -100,94 +118,6 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-function SignInForm({
-  callbackError,
-  subtitle,
-}: {
-  callbackError: string | null;
-  subtitle: string;
-}) {
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [google, setGoogle] = useState(false);
-  const pending = getSupabase();
-
-  useEffect(() => {
-    if (!supabaseConfig) return;
-    let active = true;
-    googleSignInEnabled(supabaseConfig.url, supabaseConfig.key).then(
-      (enabled) => {
-        if (active) setGoogle(enabled);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function signInWithGoogle() {
-    if (!pending) return;
-    setStatus({ kind: "google" });
-    const supabase = await pending;
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: authRedirectFrom(location.href) },
-    });
-    // On success the browser leaves for Google, so only an error lands here.
-    if (error) setStatus({ kind: "error", message: error.message });
-  }
-
-  async function signIn({ email }: LoginSubmission) {
-    if (!pending) return;
-    setStatus({ kind: "sending" });
-    const supabase = await pending;
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: authRedirectFrom(location.href) },
-    });
-    setStatus(
-      error
-        ? { kind: "error", message: error.message }
-        : { kind: "sent", email },
-    );
-  }
-
-  const errorMessage =
-    status.kind === "error"
-      ? status.message
-      : status.kind === "idle"
-        ? callbackError
-        : null;
-
-  return (
-    <LoginForm
-      mode="magic-link"
-      title={<span id="account-status">Sign in</span>}
-      subtitle={subtitle}
-      loading={status.kind === "sending"}
-      error={errorMessage}
-      linkSentTo={status.kind === "sent" ? status.email : null}
-      onResetLinkSent={() => setStatus({ kind: "idle" })}
-      onSubmit={signIn}
-      googleSlot={
-        google ? (
-          <Button
-            variant="secondary"
-            fullWidth
-            className="google-button"
-            loading={status.kind === "google"}
-            onClick={() => void signInWithGoogle()}
-          >
-            <img src={googleMark} alt="" width={20} height={20} />
-            {status.kind === "google"
-              ? "Opening Google…"
-              : "Continue with Google"}
-          </Button>
-        ) : undefined
-      }
-    />
-  );
-}
-
 const FEATURES = [
   { icon: Gem, text: "Every piece with its photos, karat, weight and receipt" },
   { icon: ChartLine, text: "What it's worth today against what you paid" },
@@ -198,6 +128,7 @@ const FEATURES = [
 export function AuthScreen({
   session,
   callbackError,
+  choosingPassword,
   reason,
   theme,
   onToggleTheme,
@@ -231,6 +162,8 @@ export function AuthScreen({
         <Text tone="muted">Checking your session…</Text>
       </Inline>
     );
+  } else if (session && choosingPassword) {
+    body = <NewPasswordForm email={session.user.email} />;
   } else {
     body = (
       <SignInForm
@@ -278,20 +211,24 @@ export function AuthScreen({
         </div>
         <div className="auth-form">
           {body}
-          <Divider label="or" />
-          <Button
-            variant="secondary"
-            fullWidth
-            trailingIcon={ArrowRight}
-            flipTrailingIconInRtl
-            className="demo-button"
-            onClick={onDemo}
-          >
-            Explore the demo
-          </Button>
-          <Text variant="caption" tone="muted" align="center">
-            Sample pieces, nothing saved and no account needed.
-          </Text>
+          {!session && (
+            <>
+              <Divider label="or" />
+              <Button
+                variant="secondary"
+                fullWidth
+                trailingIcon={ArrowRight}
+                flipTrailingIconInRtl
+                className="demo-button"
+                onClick={onDemo}
+              >
+                Explore the demo
+              </Button>
+              <Text variant="caption" tone="muted" align="center">
+                Sample pieces, nothing saved and no account needed.
+              </Text>
+            </>
+          )}
         </div>
       </section>
     </div>

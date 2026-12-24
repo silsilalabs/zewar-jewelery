@@ -136,8 +136,9 @@ function App() {
   }
 
   let content;
-  if (!auth.session && !demo) {
+  if (auth.choosingPassword || (!auth.session && !demo)) {
     // Signed out and not in the demo, every address shows the sign-in screen.
+    // A password reset link also stops here first.
     const reason =
       route.name === "landing" || route.name === "account"
         ? undefined

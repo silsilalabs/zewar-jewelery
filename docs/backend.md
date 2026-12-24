@@ -8,7 +8,8 @@ Zewar needs its Supabase backend: people sign in, and their pieces live in their
 
 - `src/backend.ts`: reads and checks the Supabase settings. A half-set config, a non-https URL, or a secret key fails the app at startup rather than leaking or half-working. Tested in `test/backend.test.mjs`.
 - `src/supabase.ts`: `getSupabase()` returns a shared client, or `null` with no backend. The SDK loads in its own chunk only when a backend is configured.
-- `src/Account.tsx`: `useSession()` plus a `#/account` page with email magic-link sign-in (PKCE), Google sign-in and sign-out. The Google button only shows when the project's public `/auth/v1/settings` reports Google as on.
+- `src/Account.tsx`: `useSession()`, the signed-out screen and the `#/account` page.
+- `src/SignIn.tsx`: email and password sign-in, sign-up and password reset, the same as Sifr, plus Google. The Google button shows straight away and only goes when the project's public `/auth/v1/settings` says Google is off.
 
 The workspace stays public. To make a route signed-in only, check `useSession()` and send signed-out visitors to `#/account`. Remember that hiding a page is not access control: protect the data with row level security.
 
@@ -17,12 +18,13 @@ The workspace stays public. To make a route signed-in only, check `useSession()`
 1. Create a project in the [Supabase dashboard](https://supabase.com/dashboard). Pick the region closest to your users.
 2. In **Project Settings > API Keys**, copy the project URL and the **publishable** key (`sb_publishable_...`). Older projects may only show the legacy `anon` key; it works the same way.
 3. Copy `.env.example` to `.env.local` and fill in both values. `.env.local` is ignored by git. Restart `npm run dev`.
-4. In **Authentication > URL Configuration**, set the **Site URL** to the production address and add every address that may receive a magic link to **Redirect URLs**:
+4. In **Authentication > URL Configuration**, set the **Site URL** to the production address and add every address that may receive an emailed link to **Redirect URLs**:
    - `http://localhost:5173/**` for local development
    - `https://<your-domain>/**` for production
    - `https://*-<vercel-team-slug>.vercel.app/**` for Vercel preview deployments
 5. For Google sign-in, turn on **Authentication > Sign In / Providers > Google** with an OAuth client ID and secret from Google Cloud. In that Google client, add `https://<project-ref>.supabase.co/auth/v1/callback` to **Authorized redirect URIs**. The Redirect URLs above also cover where Google sends people back.
-6. The default Supabase email sender is rate limited and only meant for testing. Before launch, set up custom SMTP under **Authentication > Emails** and edit the magic-link template.
+6. Under **Authentication > Sign In / Providers > Email**, keep **Confirm email** on and set the minimum password length to 8.
+7. Set up custom SMTP under **Authentication > Emails**. Creating an account and resetting a password both send an email, and Supabase's default sender only delivers to members of the project's own team, a few an hour. Until SMTP is set up, nobody else can finish signing up with a password.
 
 Never put the `service_role` key or a secret key (`sb_secret_...`) in a `VITE_` variable, in this repository, or in the browser. Anything prefixed `VITE_` is shipped to every visitor. Server-only work belongs in an edge function or a server, with its secrets in that environment.
 
@@ -98,7 +100,7 @@ Check it with `select * from zewar_metal_prices`; `fetched_at` should never be m
 
 ## Sign-in tests
 
-`e2e/` runs the built app in a browser, at desktop and phone sizes, against a real Supabase: emailed sign-in links, saved pieces and photos, and one person being kept out of another's data. It also checks which prices show when the live sources fail. The database is a throwaway one in Docker, built from `supabase/migrations/`, so it costs nothing, needs no keys and never touches the live project. The tests refuse to run against any address that isn't this machine. CI runs them on every pull request.
+`e2e/` runs the built app in a browser, at desktop and phone sizes, against a real Supabase: creating an account, confirming it by email, passwords and resets, saved pieces and photos, and one person being kept out of another's data. It also checks which prices show when the live sources fail. The database is a throwaway one in Docker, built from `supabase/migrations/`, so it costs nothing, needs no keys and never touches the live project. The tests refuse to run against any address that isn't this machine. CI runs them on every pull request.
 
 To run them yourself, start Docker, then:
 
@@ -111,7 +113,7 @@ npm run supabase:stop             # deletes the test data
 
 After changing a migration, run `npm run supabase -- db reset` before testing again.
 
-Google sign-in, the live project's own settings (such as its redirect URLs and email sender) and the server functions aren't covered.
+Signing in at Google, the live project's own settings (such as its redirect URLs and email sender) and the server functions aren't covered.
 
 ## Native apps
 

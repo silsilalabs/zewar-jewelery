@@ -103,7 +103,7 @@ test("a failed callback's error is reported", () => {
   assert.equal(authCallbackError("https://app.example/?code=abc"), null);
 });
 
-test("Google sign-in shows only when the project turns it on", async () => {
+test("Google sign-in is hidden only when the project turns it off", async () => {
   const { googleSignInEnabled } = await import("../src/backend.ts");
   const reply = (status, body) => async (url, init) => {
     assert.equal(url, "https://example.supabase.co/auth/v1/settings");
@@ -118,12 +118,26 @@ test("Google sign-in shows only when the project turns it on", async () => {
     );
   assert.equal(await check(reply(200, { external: { google: true } })), true);
   assert.equal(await check(reply(200, { external: { google: false } })), false);
-  assert.equal(await check(reply(200, { external: {} })), false);
-  assert.equal(await check(reply(500, { external: { google: true } })), false);
+  assert.equal(await check(reply(200, { external: {} })), true);
+  assert.equal(await check(reply(500, {})), true);
   assert.equal(
     await check(async () => {
       throw new Error("offline");
     }),
-    false,
+    true,
   );
+});
+
+test("sign-in errors say what to do next", async () => {
+  const { authErrorMessage } = await import("../src/backend.ts");
+  assert.match(
+    authErrorMessage({ code: "invalid_credentials", message: "Invalid" }),
+    /Incorrect email or password\..*Forgot password/,
+  );
+  assert.match(
+    authErrorMessage({ code: "user_already_exists" }),
+    /already exists/,
+  );
+  assert.equal(authErrorMessage(new Error("Server said no")), "Server said no");
+  assert.match(authErrorMessage(null), /Try again/);
 });
