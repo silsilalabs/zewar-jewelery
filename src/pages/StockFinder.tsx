@@ -1,6 +1,6 @@
 // The search box above a new investment. Picking a stock or ETF fills in its details, and
 // one that isn't in the list can still be typed in.
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import {
   Button,
   List,
@@ -11,46 +11,9 @@ import {
   Text,
 } from "@silsilalabs/ui";
 import { HOLDING_KINDS } from "../holdings.ts";
-import { readExchanges, searchStocks, uaeStocks } from "../stocks/search.ts";
-import type { Exchange, Listed, Stock } from "../stocks/search.ts";
-import usUrl from "../stocks/us.json?url";
-import worldUrl from "../stocks/world.json?url";
-
-type Lists = { uae: Listed[]; us: Listed[] | null; world: Listed[] | null };
-
-async function download(url: string): Promise<Listed[]> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${response.status}`);
-  return readExchanges((await response.json()) as Exchange[]);
-}
-
-/** The lists, each searchable as soon as it's here. */
-function useStocks() {
-  const [lists, setLists] = useState<Lists>(() => ({
-    uae: uaeStocks(),
-    us: null,
-    world: null,
-  }));
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const add = (part: "us" | "world", url: string) =>
-      download(url).then(
-        (stocks) => active && setLists((now) => ({ ...now, [part]: stocks })),
-        () => active && setFailed(true),
-      );
-    void add("us", usUrl);
-    void add("world", worldUrl);
-    return () => {
-      active = false;
-    };
-  }, []);
-  const all = useMemo(
-    () => [...lists.uae, ...(lists.us ?? []), ...(lists.world ?? [])],
-    [lists],
-  );
-  return { all, failed, loading: !failed && !(lists.us && lists.world) };
-}
+import { searchStocks } from "../stocks/search.ts";
+import type { Stock } from "../stocks/search.ts";
+import { useStocks } from "../useStocks.ts";
 
 export function StockFinder({
   onPick,

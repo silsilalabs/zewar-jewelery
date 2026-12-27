@@ -461,3 +461,36 @@ body {
   font-size: var(--sl-type-label-size);
   font-weight: var(--sl-font-weight-semibold);
 }
+
+/* Adding many at once */
+.bulk-text {
+  font-family: var(--sl-font-mono, ui-monospace, monospace);
+  white-space: pre;
+  overflow-x: auto;
+}
+.bulk-done {
+  display: grid;
+  gap: var(--sl-space-3);
+}
+.bulk-done:empty {
+  display: none;
+}
+.bulk-done:focus {
+  outline: none;
+}
+.bulk-name {
+  display: inline-flex;
+  gap: var(--sl-space-3);
+}
+.bulk-check {
+  display: grid;
+  justify-items: start;
+  gap: var(--sl-space-1);
+}
+.bulk-problem {
+  color: var(--sl-danger-fg);
+}
+.bulk-actions {
+  display: inline-flex;
+  gap: var(--sl-space-1);
+}

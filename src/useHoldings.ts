@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { EntryGroup } from "./bulk/holdings.ts";
 import type { HoldingStore } from "./holdingStore.ts";
 import type { Entry, Holding } from "./holdings.ts";
 import { STILL_LOADING } from "./usePieces.ts";
@@ -15,6 +16,11 @@ export type HoldingsState = {
   removeEntry: (holdingId: string, entryId: string) => Promise<void>;
   /** Adds holdings from a copy with their entries. Ones already here are left as they are. */
   addCopies: (copies: readonly Holding[]) => Promise<number>;
+  /** Adds records, and the holdings they're of when new. One holding's records go in together. */
+  addEntries: (
+    groups: readonly EntryGroup[],
+    onSaved: (count: number) => void,
+  ) => Promise<void>;
 };
 
 export function useHoldings(
@@ -65,6 +71,32 @@ export function useHoldings(
             added += 1;
           }
           return added;
+        }),
+      addEntries: (
+        groups: readonly EntryGroup[],
+        onSaved: (count: number) => void,
+      ) =>
+        change(async (s) => {
+          let saved = 0;
+          for (const { holding, isNew, entries } of groups) {
+            const started: Entry[] = [];
+            try {
+              if (isNew) await s.save(holding);
+              for (const entry of entries) {
+                started.push(entry);
+                await s.saveEntry(holding.id, entry);
+              }
+            } catch (problem) {
+              // Half a history would show a wrong profit, so it goes and can be added again.
+              if (isNew) await s.remove(holding.id).catch(() => {});
+              else
+                for (const entry of started)
+                  await s.removeEntry(holding.id, entry.id).catch(() => {});
+              throw problem;
+            }
+            saved += entries.length;
+            onSaved(saved);
+          }
         }),
     };
   }, [store, reload]);

@@ -37,13 +37,21 @@ export function InvestmentsPage({
   const [show, setShow] = useState<Show>("held");
   const list = holdings.holdings;
   const add = (
-    <ButtonLink
-      variant="primary"
-      leadingIcon={Plus}
-      href={hrefFor({ name: "newInvestment" })}
-    >
-      Add an investment
-    </ButtonLink>
+    <Inline gap="2" wrap>
+      <ButtonLink
+        variant="secondary"
+        href={hrefFor({ name: "manyInvestments" })}
+      >
+        Add many
+      </ButtonLink>
+      <ButtonLink
+        variant="primary"
+        leadingIcon={Plus}
+        href={hrefFor({ name: "newInvestment" })}
+      >
+        Add an investment
+      </ButtonLink>
+    </Inline>
   );
   const valued = (list ?? []).map((holding) => ({
     holding,

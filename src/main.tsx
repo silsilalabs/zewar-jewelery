@@ -29,6 +29,8 @@ import { ConnectedApps } from "./pages/ConnectedApps.tsx";
 import { InvestmentDetail } from "./pages/InvestmentDetail.tsx";
 import { InvestmentForm } from "./pages/InvestmentForm.tsx";
 import { InvestmentsPage } from "./pages/Investments.tsx";
+import { ManyInvestments } from "./pages/ManyInvestments.tsx";
+import { ManyPieces } from "./pages/ManyPieces.tsx";
 import { PieceDetail } from "./pages/PieceDetail.tsx";
 import { PieceForm } from "./pages/PieceForm.tsx";
 import { PiecesPage } from "./pages/Pieces.tsx";
@@ -82,10 +84,12 @@ const titles: Record<Route["name"], string> = {
   portfolio: "Portfolio",
   pieces: "Pieces",
   new: "Add a piece",
+  manyPieces: "Add many pieces",
   piece: "Piece",
   edit: "Edit piece",
   investments: "Investments",
   newInvestment: "Add an investment",
+  manyInvestments: "Add many investment records",
   investment: "Investment",
   editInvestment: "Edit investment",
   rates: "Rates",
@@ -193,6 +197,9 @@ function App() {
       case "new":
         page = <PieceForm key="new" id={null} pieces={pieces} />;
         break;
+      case "manyPieces":
+        page = <ManyPieces pieces={pieces} />;
+        break;
       case "edit":
         page = <PieceForm key={route.id} id={route.id} pieces={pieces} />;
         break;
@@ -201,6 +208,9 @@ function App() {
         break;
       case "investments":
         page = <InvestmentsPage holdings={holdings} prices={stockPrices} />;
+        break;
+      case "manyInvestments":
+        page = <ManyInvestments holdings={holdings} />;
         break;
       case "newInvestment":
         page = (
