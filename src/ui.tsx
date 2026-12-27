@@ -77,6 +77,7 @@ export function Gain({ fils, ratio }: { fils: number; ratio: number | null }) {
 export function usePhotoUrl(
   store: PieceStore,
   id: string | undefined,
+  small = false,
 ): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -86,7 +87,9 @@ export function usePhotoUrl(
     }
     let made: string | null = null;
     let active = true;
-    store.getPhoto(id).then((blob) => {
+    const photo =
+      small && store.getThumb ? store.getThumb(id) : store.getPhoto(id);
+    photo.then((blob) => {
       if (!active || !blob) return;
       made = URL.createObjectURL(blob);
       setUrl(made);
@@ -95,7 +98,7 @@ export function usePhotoUrl(
       active = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [store, id]);
+  }, [store, id, small]);
   return url;
 }
 
@@ -105,14 +108,17 @@ export function Photo({
   alt,
   className,
   radius = "card",
+  small = false,
 }: {
   store: PieceStore;
   id: string | undefined;
   alt: string;
   className: string;
   radius?: NonNullable<ImageProps["radius"]>;
+  /** Shows the small copy, for a list. */
+  small?: boolean;
 }) {
-  const url = usePhotoUrl(store, id);
+  const url = usePhotoUrl(store, id, small);
   if (!url)
     return <span className={`${className} photo-empty`} aria-hidden="true" />;
   return (
@@ -138,7 +144,14 @@ export function PieceThumb({
 }) {
   const [photo] = piece.photoIds;
   return photo ? (
-    <Photo store={store} id={photo} alt="" className="thumb" radius="control" />
+    <Photo
+      store={store}
+      id={photo}
+      alt=""
+      className="thumb"
+      radius="control"
+      small
+    />
   ) : (
     <span className="thumb icon-tile">
       <PieceIcon icon={shownIcon(piece)} />

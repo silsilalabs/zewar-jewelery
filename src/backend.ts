@@ -94,6 +94,28 @@ export function withoutAuthParams(href: string): string | null {
   return changed ? url.toString() : null;
 }
 
+/** Where the Supabase SDK keeps the session in this browser. The same as its own default. */
+export function sessionKey(url: string): string {
+  return `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+}
+
+/** Who a session is for. */
+export type Person = { id: string; email: string | undefined };
+
+/** Who the saved session is for, read without the SDK. The server hasn't checked it yet. */
+export function personFrom(savedSession: string | null): Person | null {
+  try {
+    const { user, refresh_token } = JSON.parse(savedSession ?? "null") ?? {};
+    if (typeof user?.id !== "string" || !refresh_token) return null;
+    return {
+      id: user.id,
+      email: typeof user.email === "string" ? user.email : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** The shortest password Zewar accepts, the same as Sifr. */
 export const MIN_PASSWORD = 8;
 

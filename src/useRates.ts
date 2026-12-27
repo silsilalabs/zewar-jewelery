@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { KARAT_FINENESS, METALS, isStandard, rateKey } from "./metals.ts";
 import type { Metal, Rates } from "./metals.ts";
 import {
@@ -90,8 +90,11 @@ export function useRates(demo = false): RatesState {
     demo,
     manual: demo ? NO_MANUAL : readManual(),
   }));
-  const manual =
-    saved.demo === demo ? saved.manual : demo ? NO_MANUAL : readManual();
+  const manual = useMemo(
+    () =>
+      saved.demo === demo ? saved.manual : demo ? NO_MANUAL : readManual(),
+    [saved, demo],
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -148,8 +151,13 @@ export function useRates(demo = false): RatesState {
     [demo],
   );
 
-  const hasManual = Object.keys(manual).length > 0;
-  const rates: Rates | null =
-    spot || hasManual ? { spot: spot?.filsPerFineGram ?? {}, manual } : null;
+  // The same object until a price changes, so lists needn't value everything again.
+  const rates = useMemo<Rates | null>(
+    () =>
+      spot || Object.keys(manual).length > 0
+        ? { spot: spot?.filsPerFineGram ?? {}, manual }
+        : null,
+    [spot, manual],
+  );
   return { spot, rates, manual, loading, error, refresh, setManual };
 }
