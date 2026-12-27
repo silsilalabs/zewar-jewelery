@@ -14,6 +14,9 @@ async function using<T>(work: (kept: Cache) => Promise<T>): Promise<T | null> {
   }
 }
 
+// Goes up at each sign-out, so a picture asked for before it isn't kept after it.
+let signOuts = 0;
+
 export const savedThumbs = {
   async get(id: string): Promise<Blob | null> {
     return using(async (kept) => {
@@ -21,8 +24,13 @@ export const savedThumbs = {
       return found ? found.blob() : null;
     });
   },
-  async put(id: string, picture: Blob): Promise<void> {
-    await using((kept) => kept.put(PATH + id, new Response(picture)));
+  /** A way to keep pictures that stops working at the next sign-out. */
+  keeper(): (id: string, picture: Blob) => Promise<void> {
+    const mine = signOuts;
+    return async (id, picture) => {
+      if (mine !== signOuts) return;
+      await using((kept) => kept.put(PATH + id, new Response(picture)));
+    };
   },
   /** Deletes the pictures of photos that no longer exist. */
   async keepOnly(ids: ReadonlySet<string>): Promise<void> {
@@ -34,6 +42,7 @@ export const savedThumbs = {
     });
   },
   async forget(): Promise<void> {
+    signOuts += 1;
     try {
       await caches.delete(NAME);
     } catch {

@@ -36,6 +36,7 @@ export function createCloudStore(
   const cache = new Map<string, Blob>();
   // Where each photo is, from the last time its row was read.
   const paths = new Map<string, string>();
+  const keepThumb = savedThumbs.keeper();
 
   async function photoRows(pieceId?: string): Promise<PhotoRow[]> {
     let query = supabase
@@ -77,7 +78,7 @@ export function createCloudStore(
   async function makeThumb(id: string, photo: Blob, path: string) {
     try {
       const small = await shrinkPhoto(photo, THUMB_SIDE);
-      await savedThumbs.put(id, small);
+      await keepThumb(id, small);
       await upload(thumbPath(path), small);
       return small;
     } catch {
@@ -212,7 +213,7 @@ export function createCloudStore(
       const path = await pathOf(id);
       const small = path && (await download(thumbPath(path)));
       if (small) {
-        await savedThumbs.put(id, small);
+        await keepThumb(id, small);
         return small;
       }
       // Photos saved before small copies existed get theirs the first time they're listed.

@@ -24,13 +24,15 @@ function savedCopy<T>(
   kind: string,
   userId: string,
   normalize: (raw: unknown) => T | null,
-  storage: Storage,
+  given?: Storage,
 ): SavedCopy<T> {
   const key = `${PREFIX}${kind}`;
+  // Where storage is blocked, even naming it throws, so it's only looked up inside a try.
+  const storage = () => given ?? localStorage;
   return {
     read() {
       try {
-        const copy = JSON.parse(storage.getItem(key) ?? "null");
+        const copy = JSON.parse(storage().getItem(key) ?? "null");
         if (copy?.userId !== userId || !Array.isArray(copy.items)) return null;
         const items = (copy.items as unknown[]).map(normalize);
         // A record this version can't read would leave the totals short, so none are shown.
@@ -41,11 +43,11 @@ function savedCopy<T>(
     },
     write(items) {
       try {
-        storage.setItem(key, JSON.stringify({ userId, items }));
+        storage().setItem(key, JSON.stringify({ userId, items }));
       } catch {
         // Full or switched off. An old copy mustn't outlive the records it came from.
         try {
-          storage.removeItem(key);
+          storage().removeItem(key);
         } catch {
           // Nothing was kept, so there is nothing to remove.
         }
@@ -54,13 +56,11 @@ function savedCopy<T>(
   };
 }
 
-export const savedPieces = (userId: string, storage: Storage = localStorage) =>
+export const savedPieces = (userId: string, storage?: Storage) =>
   savedCopy<Piece>("pieces", userId, normalizePiece, storage);
 
-export const savedHoldings = (
-  userId: string,
-  storage: Storage = localStorage,
-) => savedCopy<Holding>("holdings", userId, normalizeHolding, storage);
+export const savedHoldings = (userId: string, storage?: Storage) =>
+  savedCopy<Holding>("holdings", userId, normalizeHolding, storage);
 
 /** Deletes every copy from this device. */
 export function forgetCopies(storage?: Storage): void {

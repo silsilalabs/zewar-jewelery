@@ -21,7 +21,10 @@ export function useStored<T>(
   saved: boolean;
   error: string | null;
   reload: () => void;
-  /** Shows a change that the store has already accepted, without waiting to read it back. */
+  /**
+   * Shows a change that the store has already accepted, without waiting to read it back.
+   * It belongs to the store it was made for, so it does nothing once another is shown.
+   */
   show: (change: (items: T[]) => T[]) => void;
 } {
   const kept = useMemo(() => copy?.read() ?? null, [copy]);
@@ -37,7 +40,8 @@ export function useStored<T>(
   }, [store]);
 
   const load = useCallback(() => {
-    if (!store) return;
+    // A change that finishes after the store was switched must not start a read of the old one.
+    if (!store || storeRef.current !== store) return;
     const mine = ++latest.current;
     const stale = () => storeRef.current !== store || latest.current !== mine;
     store
@@ -86,11 +90,11 @@ export function useStored<T>(
   const show = useCallback(
     (change: (items: T[]) => T[]) =>
       setLoaded((now) =>
-        now && now.store === storeRef.current
+        now && now.store === store
           ? { store: now.store, items: change(now.items) }
           : now,
       ),
-    [],
+    [store],
   );
 
   const current = store && loaded?.store === store ? loaded.items : null;

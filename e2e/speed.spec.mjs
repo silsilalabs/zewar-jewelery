@@ -5,6 +5,7 @@ import {
   callApi,
   fakePrices,
   newEmail,
+  signIn,
   signOut,
   signUp,
   tokenOf,
@@ -79,6 +80,49 @@ test("signing out removes what this device kept", async ({
   await page.reload();
   await expect(page.getByRole("textbox", { name: /email/i })).toBeVisible();
   await expect(page.getByText("Test ring")).toHaveCount(0);
+});
+
+test("a save that finishes after changing accounts isn't shown in the new one", async ({
+  page,
+  isMobile,
+}) => {
+  const next = newEmail();
+  await signUp(page, next);
+  await signOut(page, isMobile);
+  await signUp(page, newEmail());
+
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  await page.route(/\/rest\/v1\/zewar_pieces/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  await page.goto("/#/pieces/new");
+  await page.getByLabel("Name").fill("Late ring");
+  await page.getByLabel("Gold weight (g)").fill("5");
+  const saving = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().includes("/zewar_pieces"),
+  );
+  await page.getByRole("button", { name: "Add piece" }).click();
+  await saving;
+
+  // These stay within the page, so the save is still waiting when the next person signs in.
+  await signOut(page, isMobile);
+  await signIn(page, next);
+  await page.goto("/#/pieces");
+  await expect(page.getByText(/^No \w+ pieces\.$/)).toBeVisible();
+  const answered = page.waitForResponse(
+    (r) => r.request().method() === "POST" && r.url().includes("/zewar_pieces"),
+  );
+  answer();
+  await answered;
+  // Long enough for a wrongly shown piece to be drawn.
+  await page.waitForTimeout(1000);
+  await page.goto("/#/pieces");
+  await expect(page.getByText(/^No \w+ pieces\.$/)).toBeVisible();
+  await expect(page.getByText("Late ring")).toHaveCount(0);
 });
 
 test("a list downloads small pictures, once", async ({ page, browser }) => {

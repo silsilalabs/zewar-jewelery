@@ -81,3 +81,22 @@ test("the same records are recognised, and a change is noticed", () => {
   assert.equal(sameRecords([piece], [{ ...piece, weightMg: 5001 }]), false);
   assert.equal(sameRecords([piece], []), false);
 });
+
+test("a browser that blocks storage keeps nothing and still works", (t) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("SecurityError");
+    },
+  });
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, "localStorage", before);
+    else delete globalThis.localStorage;
+  });
+  for (const copy of [savedPieces("me"), savedHoldings("me")]) {
+    copy.write([]);
+    assert.equal(copy.read(), null);
+  }
+  forgetCopies();
+});
