@@ -145,26 +145,40 @@ const marketIn = (text: string): Market | null => {
 
 const plainTicker = (text: string) => text.toUpperCase().replace(/[-/ ]/g, ".");
 
-/** The listed stock a ticker means, or why that can't be told. */
+/** The first word of a company's name, which stays the same between markets. */
+const firstWord = (name: string) =>
+  plainWords(name).find((w) => w !== "the") ?? "";
+
+/**
+ * The listed stock a ticker means, or the ones it could mean. One company on several markets
+ * is taken as its US or UAE listing, but two companies sharing a ticker are never chosen between.
+ */
 function lookUp(
   listed: ReadonlyMap<string, readonly Stock[]>,
-  ticker: string,
-  market: Market | null,
-  currency: string,
-): Stock | "unclear" | null {
-  const fits = (listed.get(plainTicker(ticker)) ?? []).filter(
+  row: {
+    ticker: string;
+    name: string;
+    market: Market | null;
+    currency: string;
+  },
+): Stock | Stock[] | null {
+  const fits = (listed.get(plainTicker(row.ticker)) ?? []).filter(
     (s) =>
-      (!market || s.market === market) &&
-      (!currency || s.currency === currency),
+      (!row.market || s.market === row.market) &&
+      (!row.currency || s.currency === row.currency),
   );
-  const near = fits.filter((s) => s.market !== "other");
-  const [first, ...rest] = near.length ? near : fits;
+  const named = fits.filter((s) => firstWord(s.name) === firstWord(row.name));
+  const left = named.length ? named : fits;
+  const near = left.filter((s) => s.market !== "other");
+  const [first] = near.length ? near : left;
   if (!first) return null;
-  return rest.some(
-    (s) => s.currency !== first.currency || s.name !== first.name,
-  )
-    ? "unclear"
-    : first;
+  const others = left.filter(
+    (s) =>
+      firstWord(s.name) !== firstWord(first.name) ||
+      // With no US or UAE listing to prefer, the currency has to be the same too.
+      (s.currency !== first.currency && (!near.length || near.includes(s))),
+  );
+  return others.length ? [first, ...others] : first;
 }
 
 /** Stocks by ticker, for looking many up at once. */
@@ -378,16 +392,16 @@ export function readHoldings(
     else if (known.length === 1) {
       [holding] = known;
     } else {
-      const stock = ticker ? lookUp(listed, ticker, market, currency) : null;
-      if (stock === "unclear")
+      const stock = ticker ? lookUp(listed, about) : null;
+      if (Array.isArray(stock))
         wrong(
           "market",
-          `${ticker} is on more than one market. Add its market or currency.`,
+          `${ticker} could be ${stock[0].name} (${stock[0].place}) or ${stock[1].name} (${stock[1].place}). Add its market or currency.`,
         );
       else if (stock) {
         if (!market)
           notes.push(
-            `Read as ${stock.name} (${stock.place === "US" ? "US" : stock.place}).`,
+            `Read as ${stock.name} (${stock.place}), in ${stock.currency}.`,
           );
         market = stock.market;
         currency = stock.currency;
@@ -412,7 +426,7 @@ export function readHoldings(
           notes.push(`Market from the currency: ${MARKETS[market]}.`);
         }
       }
-      if (stock !== "unclear" && market && currency) {
+      if (!Array.isArray(stock) && market && currency) {
         const joins = matching(fresh, { ...about, market, currency });
         if (joins.length > 1)
           wrong("broker", "Other rows have this with two brokers. Say which.");

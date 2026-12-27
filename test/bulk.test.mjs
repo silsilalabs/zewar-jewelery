@@ -27,6 +27,9 @@ const options = (more = {}) => ({
     stock("AAPL", "Apple Inc.", "us", "USD", "US"),
     stock("FAB", "US Fund", "us", "USD", "US"),
     stock("FAB", "First Abu Dhabi Bank", "uae", "AED", "Abu Dhabi"),
+    stock("AIR", "AAR Corp.", "us", "USD", "US"),
+    stock("AIR", "Airbus SE", "other", "EUR", "Paris"),
+    stock("AAPL", "Apple CDR", "other", "CAD", "Toronto"),
     stock("SAP", "SAP SE", "other", "EUR", "Germany"),
   ]),
   idFor: (key) => `id-${key.replace(/[^A-Za-z0-9]/g, "")}`.slice(0, 64),
@@ -353,6 +356,20 @@ test("a ticker's market and currency are never guessed between two", () => {
   assert.deepEqual(problems(one("VOD\tbuy\t1/2/2025\t1\t72\tGBp\t4.6")), [
     "currency",
   ]);
+});
+
+test("two companies sharing a ticker are told apart by name, or asked about", () => {
+  const one = (line) =>
+    records(`Ticker\tName\tDate\tUnits\tPrice\tRate\n${line}`)[0];
+  const airbus = one("AIR\tAirbus SE\t1/2/2025\t10\t100\t4.02");
+  assert.deepEqual(airbus.problems, []);
+  assert.equal(airbus.holding.currency, "EUR");
+  assert.equal(one("AIR\tAAR Corp\t1/2/2025\t10\t100").holding.currency, "USD");
+  const unnamed = one("AIR\t\t1/2/2025\t10\t100");
+  assert.deepEqual(problems(unnamed), ["market"]);
+  assert.match(unnamed.problems[0].text, /AAR Corp.*Airbus/);
+  // The same company elsewhere doesn't stop its US listing.
+  assert.equal(one("AAPL\t\t1/2/2025\t10\t100").holding.currency, "USD");
 });
 
 test("a price can come from the total, but not when a fee may be inside it", () => {
