@@ -17,6 +17,7 @@ import type { Piece, Rates, Status } from "../metals.ts";
 import type { PieceStore } from "../store.ts";
 import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { Kind, PieceSort } from "../pieces.ts";
+import { hrefFor } from "../settings.ts";
 import type { PiecesState } from "../usePieces.ts";
 import type { RatesState } from "../useRates.ts";
 import { Gain, Money, PageHeader, PieceCard, PieceThumb } from "../ui.tsx";
@@ -77,9 +78,21 @@ export function PiecesPage({
         title="Your pieces"
         description="Every piece you've added, with its value today."
         actions={
-          <ButtonLink variant="primary" leadingIcon={Plus} href="#/pieces/new">
-            Add a piece
-          </ButtonLink>
+          <>
+            <ButtonLink
+              variant="secondary"
+              href={hrefFor({ name: "manyPieces" })}
+            >
+              Add many
+            </ButtonLink>
+            <ButtonLink
+              variant="primary"
+              leadingIcon={Plus}
+              href="#/pieces/new"
+            >
+              Add a piece
+            </ButtonLink>
+          </>
         }
       />
       {pieces.error && <Alert tone="danger">{pieces.error}</Alert>}

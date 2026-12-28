@@ -49,13 +49,19 @@ const COLLECTION: NavItem[] = [
     route: { name: "pieces" },
     label: "Pieces",
     icon: Gem,
-    matches: ["pieces", "piece", "new", "edit"],
+    matches: ["pieces", "piece", "new", "manyPieces", "edit"],
   },
   {
     route: { name: "investments" },
     label: "Investments",
     icon: ChartNoAxesCombined,
-    matches: ["investments", "newInvestment", "investment", "editInvestment"],
+    matches: [
+      "investments",
+      "newInvestment",
+      "manyInvestments",
+      "investment",
+      "editInvestment",
+    ],
   },
 ];
 

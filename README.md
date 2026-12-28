@@ -10,6 +10,7 @@ Zewar needs an account. People sign in with an email and password or with Google
 - **Coins and bars:** a coin or bar is a piece too, with its mint or brand and serial number. The premium over metal value takes the place of making charges.
 - **Investments:** stocks and ETFs on any market, found by name or ticker or typed in yourself, with every purchase, sale, fee and dividend, and the profit they add up to. You enter prices yourself. With your own free Twelve Data key, US ones update on their own.
 - **Property:** what you paid, buying costs, money put in since, rent, and your own estimate of what it's worth.
+- **Adding many at once:** paste rows from a spreadsheet, or pick a CSV file, for pieces or for stock and ETF purchases, sales and dividends. Columns are matched by their headings, and every row is shown with anything wrong, filled in or already recorded before you save.
 - **Portfolio:** what everything is worth today, what you paid, the gain or loss, a breakdown by metal and purity, sold pieces against their cost, and, when you hold one metal, the fine-metal price at which your collection covers what you paid.
 - **Rates:** the live price in AED per gram for each metal and purity. You can enter the rate your jeweller quotes for any of them and Zewar uses it in place of the live price.
 - **Zakat:** an estimate at today's prices on any mix you tick of worn jewellery, coins, bars and savings, stocks and ETFs, and property, against the gold (85 g) or silver (595 g) nisab. It's arithmetic, not a ruling.

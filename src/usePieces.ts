@@ -13,6 +13,11 @@ export type PiecesState = {
   error: string | null;
   store: PieceStore;
   save: (piece: Piece) => Promise<void>;
+  /** Saves several, a few at a time. If one fails the rest stop, and the ones saved stay. */
+  saveMany: (
+    pieces: readonly Piece[],
+    onSaved: (count: number) => void,
+  ) => Promise<void>;
   remove: (id: string) => Promise<void>;
   /** Where the pieces are kept: this browser, or the signed-in account. */
   where: "device" | "account";
@@ -64,6 +69,30 @@ export function usePieces(
     },
     [active, reload, show],
   );
+  const saveMany = useCallback(
+    async (list: readonly Piece[], onSaved: (count: number) => void) => {
+      const waiting = [...list];
+      let saved = 0;
+      let failed = false;
+      async function work() {
+        for (let piece; !failed && (piece = waiting.shift());) {
+          try {
+            await active.save(piece);
+          } catch (problem) {
+            failed = true;
+            throw problem;
+          }
+          onSaved(++saved);
+        }
+      }
+      // Waits for every save already on its way, so the list read next is complete.
+      const results = await Promise.allSettled(Array.from({ length: 4 }, work));
+      reload();
+      const problem = results.find((r) => r.status === "rejected");
+      if (problem) throw problem.reason;
+    },
+    [active, reload],
+  );
   const remove = useCallback(
     async (id: string) => {
       await active.remove(id);
@@ -79,6 +108,7 @@ export function usePieces(
     store: active,
     where,
     save,
+    saveMany,
     remove,
     reload,
   };

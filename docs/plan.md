@@ -41,6 +41,7 @@ Rates: the live price of each metal (cached) and an optional rate for any metal 
 - **Pieces:** search, jewellery or coins and bars, owned/sold/given away, sort by date, value, gain, weight or name.
 - **Piece:** photos, today's value and gain, every detail, edit and delete.
 - **Add or edit a piece:** the fields above, with plain error messages next to each field.
+- **Add many:** paste rows or pick a CSV, for pieces or for stock and ETF records (`src/bulk/`). Text that could mean two things, such as `12,5` or a ticker on two markets, is a problem to fix and never a guess. Nothing is saved while a row still has a problem; it's fixed there or left out by hand. The page checks with the same rules as the forms.
 - **Rates:** the live rate per metal and purity and the person's own jeweller rates.
 - **Account:** sign-in once a backend exists, and the JSON copy.
 

@@ -4,10 +4,12 @@ export type Route =
   | { name: "portfolio" }
   | { name: "pieces" }
   | { name: "new" }
+  | { name: "manyPieces" }
   | { name: "piece"; id: string }
   | { name: "edit"; id: string }
   | { name: "investments" }
   | { name: "newInvestment" }
+  | { name: "manyInvestments" }
   | { name: "investment"; id: string }
   | { name: "editInvestment"; id: string }
   | { name: "rates" }
@@ -27,8 +29,10 @@ export function routeFrom(hash: string): Route {
   if (path === "/app") return { name: "portfolio" };
   if (path === "/pieces") return { name: "pieces" };
   if (path === "/pieces/new") return { name: "new" };
+  if (path === "/pieces/many") return { name: "manyPieces" };
   if (path === "/investments") return { name: "investments" };
   if (path === "/investments/new") return { name: "newInvestment" };
+  if (path === "/investments/many") return { name: "manyInvestments" };
   if (path === "/rates") return { name: "rates" };
   if (path === "/zakat") return { name: "zakat" };
   if (path === "/account") return { name: "account" };
@@ -59,6 +63,8 @@ export function hrefFor(route: Route): string {
       return "#/pieces";
     case "new":
       return "#/pieces/new";
+    case "manyPieces":
+      return "#/pieces/many";
     case "piece":
       return `#/pieces/${route.id}`;
     case "edit":
@@ -67,6 +73,8 @@ export function hrefFor(route: Route): string {
       return "#/investments";
     case "newInvestment":
       return "#/investments/new";
+    case "manyInvestments":
+      return "#/investments/many";
     case "investment":
       return `#/investments/${route.id}`;
     case "editInvestment":

@@ -61,6 +61,12 @@ const InvestmentDetail = lazyPage(() =>
 const InvestmentForm = lazyPage(() =>
   import("./pages/InvestmentForm.tsx").then((m) => m.InvestmentForm),
 );
+const ManyPieces = lazyPage(() =>
+  import("./pages/ManyPieces.tsx").then((m) => m.ManyPieces),
+);
+const ManyInvestments = lazyPage(() =>
+  import("./pages/ManyInvestments.tsx").then((m) => m.ManyInvestments),
+);
 const RatesPage = lazyPage(() =>
   import("./pages/RatesPage.tsx").then((m) => m.RatesPage),
 );
@@ -91,6 +97,8 @@ const OTHER_PAGES = [
   InvestmentDetail,
   PieceForm,
   InvestmentForm,
+  ManyPieces,
+  ManyInvestments,
   ZakatPage,
   RatesPage,
   AccountPage,
@@ -162,10 +170,12 @@ const titles: Record<Route["name"], string> = {
   portfolio: "Portfolio",
   pieces: "Pieces",
   new: "Add a piece",
+  manyPieces: "Add many pieces",
   piece: "Piece",
   edit: "Edit piece",
   investments: "Investments",
   newInvestment: "Add an investment",
+  manyInvestments: "Add many investment records",
   investment: "Investment",
   editInvestment: "Edit investment",
   rates: "Rates",
@@ -323,6 +333,9 @@ function App() {
       case "new":
         page = <PieceForm key="new" id={null} pieces={freshPieces} />;
         break;
+      case "manyPieces":
+        page = <ManyPieces pieces={freshPieces} />;
+        break;
       case "edit":
         page = <PieceForm key={route.id} id={route.id} pieces={freshPieces} />;
         break;
@@ -331,6 +344,9 @@ function App() {
         break;
       case "investments":
         page = <InvestmentsPage holdings={holdings} prices={stockPrices} />;
+        break;
+      case "manyInvestments":
+        page = <ManyInvestments holdings={freshHoldings} />;
         break;
       case "newInvestment":
         page = (
