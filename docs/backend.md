@@ -8,7 +8,7 @@ Zewar needs its Supabase backend: people sign in, and their pieces live in their
 
 - `src/backend.ts`: reads and checks the Supabase settings. A half-set config, a non-https URL, or a secret key fails the app at startup rather than leaking or half-working. Tested in `test/backend.test.mjs`.
 - `src/supabase.ts`: `getSupabase()` returns a shared client, or `null` with no backend. The SDK loads in its own chunk only when a backend is configured.
-- `src/Account.tsx`: `useSession()`, the signed-out screen and the `#/account` page.
+- `src/session.ts`: `useSession()`, who is signed in. `src/Account.tsx`: the signed-out screen and the `#/account` page.
 - `src/SignIn.tsx`: email and password sign-in, sign-up and password reset, the same as Sifr, plus Google. The Google button shows straight away and only goes when the project's public `/auth/v1/settings` says Google is off.
 
 The workspace stays public. To make a route signed-in only, check `useSession()` and send signed-out visitors to `#/account`. Remember that hiding a page is not access control: protect the data with row level security.
@@ -82,6 +82,12 @@ create index on public.notes (user_id);
 Check the dashboard's **Advisors** after each migration. For typed queries, generate types with `npx supabase gen types typescript --linked > src/database.types.ts` and pass them to `createClient<Database>()`.
 
 For local development without the cloud project, `npx supabase start` runs the stack in Docker and prints a local URL (`http://127.0.0.1:54321`) and key for `.env.local`.
+
+## What a device keeps
+
+So the next visit opens on the portfolio rather than a spinner, the browser keeps the last pieces and investments the account gave (`src/savedCopy.ts`, in local storage) and the small pictures in the Pieces list (`src/savedThumbs.ts`, in cache storage). They show until the account answers. Only the portfolio and the two lists use them: pages that change a record wait for the account, so an old copy can't overwrite a newer change. Signing out deletes them all.
+
+Each photo has a small copy beside it in the `piece-photos` bucket, `<photo id>-thumb.jpg`, which lists download instead of the full photo. A photo saved before these existed gets one the first time it's listed.
 
 ## Stored metal prices
 

@@ -10,6 +10,8 @@ export interface PieceStore {
   remove(id: string): Promise<void>;
   putPhoto(blob: Blob): Promise<string>;
   getPhoto(id: string): Promise<Blob | null>;
+  /** A small copy for lists, where the store keeps one. */
+  getThumb?(id: string): Promise<Blob | null>;
   removePhoto(id: string): Promise<void>;
   /**
    * The id a piece from elsewhere (an older copy or this device) takes in this store.
@@ -86,6 +88,9 @@ export const localStore: PieceStore = {
     await request((await store("photos", "readwrite")).delete(id));
   },
 };
+
+/** The long side of the small copy shown in lists, sharp on a phone at its 56px size. */
+export const THUMB_SIDE = 256;
 
 /** Shrinks a photo to at most 1600px on its long side as a JPEG, so the device store stays small. */
 export async function shrinkPhoto(file: Blob, maxSide = 1600): Promise<Blob> {

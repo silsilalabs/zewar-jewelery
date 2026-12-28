@@ -6,6 +6,8 @@ import {
   isSecretKey,
   supabaseConfigFrom,
   withoutAuthParams,
+  personFrom,
+  sessionKey,
 } from "../src/backend.ts";
 
 function fakeJwt(payload) {
@@ -140,4 +142,23 @@ test("sign-in errors say what to do next", async () => {
   );
   assert.equal(authErrorMessage(new Error("Server said no")), "Server said no");
   assert.match(authErrorMessage(null), /Try again/);
+});
+
+test("the saved session says who was here, and anything else says nobody", () => {
+  assert.equal(
+    sessionKey("https://made-up-ref.supabase.co"),
+    "sb-made-up-ref-auth-token",
+  );
+  const user = { id: "u1", email: "person@example.com" };
+  const saved = JSON.stringify({ refresh_token: "made-up", user });
+  assert.deepEqual(personFrom(saved), user);
+  for (const nobody of [
+    null,
+    "",
+    "{half",
+    "null",
+    "{}",
+    '{"user":{"id":"u1"}}',
+  ])
+    assert.equal(personFrom(nobody), null, String(nobody));
 });

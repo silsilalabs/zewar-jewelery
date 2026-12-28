@@ -146,3 +146,8 @@ export function photoPath(
 ): string {
   return `${userId}/${pieceId}/${photoId}.jpg`;
 }
+
+/** Where the small copy of a photo lives, beside the photo itself. Lists show this one. */
+export function thumbPath(storagePath: string): string {
+  return storagePath.replace(/\.jpg$/, "-thumb.jpg");
+}

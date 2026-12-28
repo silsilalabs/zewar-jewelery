@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
+  Alert,
   EmptyState,
   FilterBar,
   FilterChip,
@@ -12,7 +13,8 @@ import {
   ButtonLink,
 } from "@silsilalabs/ui";
 import { formatGrams, isBullion, standardName, valuePiece } from "../metals.ts";
-import type { Piece, Status } from "../metals.ts";
+import type { Piece, Rates, Status } from "../metals.ts";
+import type { PieceStore } from "../store.ts";
 import { matchesQuery, PIECE_TYPES, STATUSES } from "../pieces.ts";
 import type { Kind, PieceSort } from "../pieces.ts";
 import { hrefFor } from "../settings.ts";
@@ -93,6 +95,7 @@ export function PiecesPage({
           </>
         }
       />
+      {pieces.error && <Alert tone="danger">{pieces.error}</Alert>}
       <FilterBar
         searchValue={query}
         onSearchChange={setQuery}
@@ -130,10 +133,12 @@ export function PiecesPage({
         }
       />
       {pieces.pieces === null ? (
-        <Inline gap="3" align="center" role="status">
-          <Spinner size="sm" decorative />
-          <Text tone="muted">Loading your pieces…</Text>
-        </Inline>
+        !pieces.error && (
+          <Inline gap="3" align="center" role="status">
+            <Spinner size="sm" decorative />
+            <Text tone="muted">Loading your pieces…</Text>
+          </Inline>
+        )
       ) : shown.length === 0 ? (
         <EmptyState
           variant={query ? "no-results" : "default"}
@@ -149,46 +154,63 @@ export function PiecesPage({
         />
       ) : (
         <ul className="piece-list">
-          {shown.map((piece) => {
-            const v = rates.rates ? valuePiece(piece, rates.rates) : null;
-            return (
-              <li key={piece.id}>
-                <a className="piece-link" href={`#/pieces/${piece.id}`}>
-                  <PieceCard>
-                    <PieceThumb store={pieces.store} piece={piece} />
-                    <span className="piece-main">
-                      <Text as="span" weight="semibold" truncate>
-                        {piece.name}
-                      </Text>
-                      <Text as="span" variant="caption" tone="muted">
-                        {PIECE_TYPES[piece.type]} ·{" "}
-                        {standardName(piece.metal, piece.fineness)} ·{" "}
-                        {formatGrams(piece.weightMg)}
-                      </Text>
-                    </span>
-                    {v && piece.status === "owned" && (
-                      <span className="piece-value">
-                        <Money fils={v.value} />
-                        <Gain fils={v.gain} ratio={v.gainRatio} />
-                      </span>
-                    )}
-                    {!v && rates.rates && piece.status === "owned" && (
-                      <Text
-                        as="span"
-                        variant="caption"
-                        tone="muted"
-                        className="piece-value"
-                      >
-                        No {standardName(piece.metal, piece.fineness)} rate yet
-                      </Text>
-                    )}
-                  </PieceCard>
-                </a>
-              </li>
-            );
-          })}
+          {shown.map((piece) => (
+            <li key={piece.id}>
+              <PieceRow
+                piece={piece}
+                rates={rates.rates}
+                store={pieces.store}
+              />
+            </li>
+          ))}
         </ul>
       )}
     </div>
   );
 }
+
+/** One piece in the list. Drawn again only when it or the prices change, not on each key typed. */
+const PieceRow = memo(function PieceRow({
+  piece,
+  rates,
+  store,
+}: {
+  piece: Piece;
+  rates: Rates | null;
+  store: PieceStore;
+}) {
+  const v = rates ? valuePiece(piece, rates) : null;
+  return (
+    <a className="piece-link" href={`#/pieces/${piece.id}`}>
+      <PieceCard>
+        <PieceThumb store={store} piece={piece} />
+        <span className="piece-main">
+          <Text as="span" weight="semibold" truncate>
+            {piece.name}
+          </Text>
+          <Text as="span" variant="caption" tone="muted">
+            {PIECE_TYPES[piece.type]} ·{" "}
+            {standardName(piece.metal, piece.fineness)} ·{" "}
+            {formatGrams(piece.weightMg)}
+          </Text>
+        </span>
+        {v && piece.status === "owned" && (
+          <span className="piece-value">
+            <Money fils={v.value} />
+            <Gain fils={v.gain} ratio={v.gainRatio} />
+          </span>
+        )}
+        {!v && rates && piece.status === "owned" && (
+          <Text
+            as="span"
+            variant="caption"
+            tone="muted"
+            className="piece-value"
+          >
+            No {standardName(piece.metal, piece.fineness)} rate yet
+          </Text>
+        )}
+      </PieceCard>
+    </a>
+  );
+});
