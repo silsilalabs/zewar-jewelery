@@ -7,6 +7,7 @@ import {
   photoPath,
   pieceToRow,
   rowToPiece,
+  thumbPath,
 } from "../src/cloudRows.ts";
 import { moveToAccount } from "../src/moveToAccount.ts";
 
@@ -175,4 +176,8 @@ test("a piece that fails to move stays on the device", async () => {
   const result = await moveToAccount(device, account);
   assert.deepEqual(result, { moved: 1, failed: 1 });
   assert.deepEqual([...device.pieces.keys()], ["local-2"]);
+});
+
+test("a photo's small copy sits beside it, in the same person's folder", () => {
+  assert.equal(thumbPath(photoPath("me", "p1", "f1")), "me/p1/f1-thumb.jpg");
 });

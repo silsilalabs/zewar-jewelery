@@ -1,11 +1,15 @@
 import { useCallback } from "react";
 import type { Piece } from "./metals.ts";
 import { localStore } from "./store.ts";
+import type { SavedCopy } from "./savedCopy.ts";
+import { savedThumbs } from "./savedThumbs.ts";
 import type { PieceStore } from "./store.ts";
 import { useStored } from "./useStored.ts";
 
 export type PiecesState = {
   pieces: Piece[] | null;
+  /** True while `pieces` are the ones kept from the last visit, which may be out of date. */
+  saved: boolean;
   error: string | null;
   store: PieceStore;
   save: (piece: Piece) => Promise<void>;
@@ -33,37 +37,44 @@ const notReady: PieceStore = {
     throw new Error(STILL_LOADING);
   },
   getPhoto: async () => null,
+  getThumb: savedThumbs.get,
   removePhoto: async () => {},
 };
 
 export function usePieces(
   store: PieceStore | null = localStore,
   where: "device" | "account" = "device",
+  copy: SavedCopy<Piece> | null = null,
 ): PiecesState {
-  const { items, error, reload } = useStored(
+  const { items, saved, error, reload, show } = useStored(
     store,
     where,
     where === "account"
       ? "Your pieces couldn't be loaded from your account. Check your connection and reload."
       : "Your pieces couldn't be read from this device's storage.",
+    copy,
   );
   const active = store ?? notReady;
   const save = useCallback(
     async (piece: Piece) => {
-      await active.save({ ...piece, updated: new Date().toISOString() });
+      const next = { ...piece, updated: new Date().toISOString() };
+      await active.save(next);
+      show((all) => [...all.filter((p) => p.id !== next.id), next]);
       reload();
     },
-    [active, reload],
+    [active, reload, show],
   );
   const remove = useCallback(
     async (id: string) => {
       await active.remove(id);
+      show((all) => all.filter((p) => p.id !== id));
       reload();
     },
-    [active, reload],
+    [active, reload, show],
   );
   return {
     pieces: items,
+    saved,
     error,
     store: active,
     where,

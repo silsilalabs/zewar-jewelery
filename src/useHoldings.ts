@@ -1,12 +1,15 @@
 import { useMemo } from "react";
 import type { HoldingStore } from "./holdingStore.ts";
 import type { Entry, Holding } from "./holdings.ts";
+import type { SavedCopy } from "./savedCopy.ts";
 import { STILL_LOADING } from "./usePieces.ts";
 import { useStored } from "./useStored.ts";
 
 export type HoldingsState = {
   /** Null until they have loaded. */
   holdings: Holding[] | null;
+  /** True while `holdings` are the ones kept from the last visit, which may be out of date. */
+  saved: boolean;
   error: string | null;
   reload: () => void;
   save: (holding: Holding) => Promise<void>;
@@ -20,11 +23,13 @@ export type HoldingsState = {
 export function useHoldings(
   store: HoldingStore | null,
   where: "device" | "account",
+  copy: SavedCopy<Holding> | null = null,
 ): HoldingsState {
-  const { items, error, reload } = useStored(
+  const { items, saved, error, reload, show } = useStored(
     store,
     where,
     "Your investments couldn't be loaded. Check your connection and reload.",
+    copy,
   );
   const actions = useMemo(() => {
     /** Runs a change, then shows what the store holds, even if the change failed part-way. */
@@ -37,8 +42,21 @@ export function useHoldings(
       }
     }
     return {
-      save: (holding: Holding) => change((s) => s.save(holding)),
-      remove: (id: string) => change((s) => s.remove(id)),
+      save: (holding: Holding) =>
+        change(async (s) => {
+          await s.save(holding);
+          // Saving a holding leaves its entries as they are.
+          show((all) => {
+            const old = all.find((h) => h.id === holding.id);
+            const next = { ...holding, entries: old?.entries ?? [] };
+            return [...all.filter((h) => h !== old), next];
+          });
+        }),
+      remove: (id: string) =>
+        change(async (s) => {
+          await s.remove(id);
+          show((all) => all.filter((h) => h.id !== id));
+        }),
       saveEntry: (holdingId: string, entry: Entry) =>
         change((s) => s.saveEntry(holdingId, entry)),
       removeEntry: (holdingId: string, entryId: string) =>
@@ -67,6 +85,6 @@ export function useHoldings(
           return added;
         }),
     };
-  }, [store, reload]);
-  return { holdings: items, error, reload, ...actions };
+  }, [store, reload, show]);
+  return { holdings: items, saved, error, reload, ...actions };
 }

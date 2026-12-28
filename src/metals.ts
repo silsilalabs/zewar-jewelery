@@ -380,8 +380,16 @@ export function parseMoney(text: string): number | null {
   return Math.round(Number(clean) * 100);
 }
 
+// Making a formatter costs far more than using one, and a list uses each many times.
+const GRAMS = new Intl.NumberFormat("en-AE", { maximumFractionDigits: 3 });
+const PERCENT = new Intl.NumberFormat("en-AE", {
+  style: "percent",
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
 export function formatGrams(mg: number): string {
-  return `${(mg / 1000).toLocaleString("en-AE", { maximumFractionDigits: 3 })} g`;
+  return `${GRAMS.format(mg / 1000)} g`;
 }
 
 export function formatMoney(fils: number, currency = "AED"): string {
@@ -394,9 +402,5 @@ export function formatMoney(fils: number, currency = "AED"): string {
 }
 
 export function formatPercent(ratio: number): string {
-  return ratio.toLocaleString("en-AE", {
-    style: "percent",
-    maximumFractionDigits: 1,
-    signDisplay: "exceptZero",
-  });
+  return PERCENT.format(ratio);
 }
