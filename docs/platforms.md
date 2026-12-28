@@ -4,7 +4,7 @@ Start web-first unless an app needs phone-native capabilities. This template doe
 
 ## Web and an optional Capacitor wrapper
 
-Qadr's web app uses React/Vite and wraps the web build for Android with Capacitor. For a similar product, follow [Capacitor's existing web project guide](https://capacitorjs.com/docs/getting-started). Choose a unique app ID first, point the wrapper at Vite's `dist`, build the bundle, sync it to Android, and test launch, back navigation, offline behavior, and permissions on a phone. Do not reuse Qadr's package identity, signing key, URL scheme, or runtime configuration.
+Sifr's web app uses React/Vite and wraps the web build for Android with Capacitor. For a similar product, follow [Capacitor's existing web project guide](https://capacitorjs.com/docs/getting-started). Choose a unique app ID first, point the wrapper at Vite's `dist`, build the bundle, sync it to Android, and test launch, back navigation, offline behavior, and permissions on a phone. Do not reuse Sifr's package identity, signing key, URL scheme, or runtime configuration.
 
 ## React Native / Expo
 

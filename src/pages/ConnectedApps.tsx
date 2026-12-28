@@ -18,8 +18,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "../supabase.ts";
 
-// Sifr's main address: people signed in there are signed in at this one.
-const SIFR_URL = "https://qadr.silsilalabs.com/";
+const SIFR_URL = "https://sifr.silsilalabs.com/";
 
 type Sharing = {
   share_jewellery: boolean;
