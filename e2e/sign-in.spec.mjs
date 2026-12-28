@@ -261,7 +261,7 @@ test("a signed-in person chooses what a connected Sifr can see", async ({
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /Open Sifr/ })).toHaveAttribute(
     "href",
-    "https://qadr.silsilalabs.com/",
+    "https://sifr.silsilalabs.com/",
   );
   const box = (name) => page.getByRole("checkbox", { name });
   const jewellery = box(/^Jewellery and metals/);

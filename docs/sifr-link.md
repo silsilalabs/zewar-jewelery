@@ -7,11 +7,11 @@ Sifr values gold, silver, platinum and palladium on its own. Zewar is an optiona
 3. **Move into Zewar (optional):** after linking, Sifr offers to move its own metal holdings into Zewar, so nothing is counted twice.
 4. **One price source:** both apps use the same prices and the same arithmetic, so a gram of 22K gold or sterling silver is worth the same in both.
 
-Everything appears under Sifr's existing **Gold & Precious Metals** net worth category (`qadr_net_worth_items.category = 'gold'`).
+Everything appears under Sifr's existing **Gold & Precious Metals** net worth category.
 
 ## 1. Metal holdings in Sifr
 
-A Sifr asset can be valued **by weight**: metal, purity, grams and, if you like, what was paid. The details sit in `qadr_net_worth_metal_holdings`, one row per asset. Sifr fetches the live price (xaus.com, free and keyless, the same source as Zewar), shows the value and the gain or loss, and records today's value once a day as an ordinary valuation, so net worth totals and history move with the price. A person can still type a value by hand.
+A Sifr asset can be valued **by weight**: metal, purity, grams and, if you like, what was paid. The details sit in their own table in Sifr's database, one row per asset. Sifr fetches the live price (xaus.com, free and keyless, the same source as Zewar), shows the value and the gain or loss, and records today's value once a day as an ordinary valuation, so net worth totals and history move with the price. A person can still type a value by hand.
 
 ## 2. Linking a Zewar account
 
@@ -22,7 +22,7 @@ Zewar and Sifr have separate Supabase projects and separate accounts (see [plan.
 1. **In Zewar**, signed in: Account > Connected apps > **Connect Sifr**. Zewar shows a one-time code such as `ZW-7K3P-9QX2-M4TD`, valid for 10 minutes. The first group finds the code; the rest is the secret, stored only as a hash.
 2. **In Sifr**: Settings > **Connect Zewar**, enter the code. Sifr's edge function `zewar-link` sends it to Zewar's edge function `sifr` (`action: "exchange"`).
 3. Zewar checks the code (unused, unexpired, fewer than 5 wrong secrets), records a link holding a hash of a new 32-byte token, and returns the token once. A new link replaces an earlier one.
-4. Sifr stores the token in `qadr_zewar_links`, where the browser can read the link's status but never the token; only Sifr's edge function reads the token, with the service role. Sifr creates one net worth item, "Zewar", in the Gold & Precious Metals category. It's read-only in Sifr and is edited in Zewar.
+4. Sifr stores the token in a table of its own, where the browser can read the link's status but never the token; only Sifr's edge function reads the token, with the service role. Sifr creates one net worth item, "Zewar", in the Gold & Precious Metals category. It's read-only in Sifr and is edited in Zewar.
 5. **Refresh:** when net worth opens (at most every 15 minutes), Sifr asks its `zewar-link` function to sync, which calls Zewar's `sifr` function with `action: "summary"`. The answer is totals for each metal and purity. Sifr values them with the same live price it uses for its own metals and records the value once a day, like its own weighed items.
 6. **Disconnect** from either side. In Sifr it calls Zewar's `revoke` and deletes the token. In Zewar, Connected apps has **Disconnect Sifr**. When a token stops working, Sifr keeps the last value and says Zewar was disconnected.
 
@@ -121,7 +121,7 @@ Zewar:
 Sifr:
 
 - [x] Metal holdings by weight in the asset editor, gain or loss, and daily repricing
-- [ ] `qadr_zewar_links`
+- [ ] The table for the link and its token
 - [ ] Connect Zewar in settings: code entry, the `zewar-link` edge function, disconnect
 - [ ] The optional move into Zewar
 - [ ] Stocks and ETFs by name, which can collapse into one Investments line, and each property on its own line
